@@ -123,7 +123,7 @@ class ReceiptReader(private val places: Int) {
 fun title(s: String): String = s.split(' ').joinToString(" ") { w -> if (w.any(Char::isDigit) || w.contains('.') || w.length < 3 || w != w.uppercase()) w else w[0] + w.drop(1).lowercase() }
 
 /** Wörter auf Spanisch, Deutsch und Englisch: Kategorie | Anzeigename | Stichworte. */
-private val WORDS: List<Triple<String, String, List<String>>> = """
+internal val DICTIONARY: List<Triple<String, String, List<String>>> = """
 food/vegetables|Cucumber|pepino,gurke,cucumber
 food/vegetables|Tomatoes|tomate,tomaten,tomato
 food/vegetables|Potatoes|papa,papas,kartoffel,kartoffeln,potato
@@ -194,6 +194,7 @@ household/kitchen|Paper towels|papel toalla,rollo de cocina,servilleta,servillet
 household/kitchen|Kitchen things|papel aluminio,film,fosforo,encendedor,vela,pilas,pila,foco,bolsa,carbon,holzkohle
 transport/fuel|Diesel|diesel,gasoil
 transport/fuel|Gasoline|nafta,benzin,gasolina,sprit,tanken,combustible,alconafta
+transport/toll|Toll|peaje,maut,mautgebuhr,toll
 transport/repair|Repair|gomeria,cubierta,aceite motor,aceite de motor,repuesto,taller,reifen,olwechsel
 transport/bus|Bus and taxi|bus,colectivo,pasaje,uber,bolt,taxi,muv
 out/restaurant|Lunch|almuerzo,mittagessen,lunch
@@ -240,7 +241,7 @@ fun Data.learn(raw: String, category: String?, name: String? = null): Data {
 private fun lookup(key: String): Pair<String, String>? {
     val w = key.split(' ').filter { it.isNotEmpty() }
     var best: Pair<String, String>? = null; var score = 0
-    for ((cat, name, list) in WORDS) for (k in list) {
+    for ((cat, name, list) in DICTIONARY) for (k in list) {
         val kw = k.split(' ')
         for (i in w.indices) {
             if (i + kw.size > w.size) break

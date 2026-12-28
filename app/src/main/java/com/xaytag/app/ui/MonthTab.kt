@@ -80,12 +80,12 @@ fun MonthTab(model: BudgetModel) {
                     }
                 }
                 item("t") { Title("Categories") }
-                if (list.isEmpty()) item("none") { Hint("Nothing spent yet. Tap the plus to add an expense, or take a photo of a receipt.", Modifier.fillMaxWidth().padding(24.dp, 16.dp)) }
+                if (list.isEmpty()) item("none") { Hint("Nothing spent yet. Tap the plus to add an expense, say it, or take a photo of a receipt.", Modifier.fillMaxWidth().padding(24.dp, 16.dp)) }
                 items(list, { it.first.id }) { (c, s) -> CategoryCard(model, c, s, list.maxOf { it.second }) { model.go(Screen.OfCategory(c.id, p)) } }
                 (by[null] ?: 0L).let { s -> if (s != 0L) item("no") { Card { Row(Modifier.padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Dot(colors.outline); Text("No category", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); Text(model.money(s), style = MaterialTheme.typography.titleMedium.merge(DIGITS)) } } } }
             }
         }
-        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), Arrangement.spacedBy(10.dp)) { Plus("Scan receipt", icon = R.drawable.scan, soft = true) { pickers.camera() }; Plus("Add expense") { model.add() } }
+        Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), Arrangement.spacedBy(10.dp)) { Plus("Speak", icon = R.drawable.mic, soft = true) { pickers.speak() }; Plus("Scan receipt", icon = R.drawable.scan, soft = true) { pickers.camera() }; Plus("Add expense") { model.add() } }
     }
     amount?.let { f -> AmountDialog(model, f.name, f.last, onDismiss = { amount = null }) { model.enter(f.id, it) } }
 }

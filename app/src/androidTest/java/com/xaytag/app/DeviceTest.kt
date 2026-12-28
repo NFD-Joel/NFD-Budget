@@ -86,7 +86,7 @@ class DeviceTest {
     }
     private fun shot(name: String) { device.waitForIdle(1500); Thread.sleep(700); device.takeScreenshot(File(shots, "$name.png")) }
     private fun find(t: String): UiObject2? = inst.uiAutomation.clearCache().let { device.findObject(By.desc(t).pkg(context.packageName)) ?: device.findObject(By.text(t).pkg(context.packageName)) }
-    private fun obj(t: String): UiObject2 { repeat(40) { find(t)?.let { return it }; Thread.sleep(200) }; device.takeScreenshot(File(shots, "FAIL-at-${t.filter { it.isLetterOrDigit() }}.png")); throw AssertionError("'$t' nicht gefunden") }
+    private fun obj(t: String): UiObject2 { repeat(40) { find(t)?.let { return it }; device.findObject(By.pkg("android").text("Wait"))?.click(); Thread.sleep(200) }; device.takeScreenshot(File(shots, "FAIL-at-${t.filter { it.isLetterOrDigit() }}.png")); throw AssertionError("'$t' nicht gefunden") }
     private fun tap(vararg t: String) = t.forEach { x -> var ok = false; repeat(4) { if (!ok) try { obj(x).click(); device.waitForIdle(1500); ok = true } catch (_: StaleObjectException) {} } }
     /** Die Leiste unten, denn „Shared“ steht auch woanders. */
     private fun tab(name: String) { obj("Reports"); device.findObjects(By.text(name).pkg(context.packageName)).maxBy { it.visibleBounds.top }.click(); device.waitForIdle(1500) }
@@ -180,6 +180,18 @@ class DeviceTest {
         context.getSharedPreferences("state", 0).edit().clear().commit(); val nm = context.getSystemService(NotificationManager::class.java); nm.cancelAll(); main { app.daily.check() }; Thread.sleep(800); assertEquals(1, nm.activeNotifications.count { it.tag == "salary" }); nm.cancelAll(); main { app.daily.check() }; Thread.sleep(500); assertEquals(0, nm.activeNotifications.size)
         // Ganz neu
         main { store.change { Data(Settings(currency = "PYG", comma = true)) } }; launch(); shot("61-empty"); tap("Start with your salary"); obj("Tap to enter"); tap("Tap to enter"); type("4.000.000"); device.findObjects(By.text("Save").pkg(context.packageName)).last().click(); obj("4.000.000 PYG"); shot("62-setup"); tap("Save"); obj("Income 4.000.000"); assertEquals(1, store.data.starts.size)
+    }
+
+    /** NFD Voice selbst wird in seinem eigenen Repo getestet, hier kommt seine Antwort an. */
+    @Test fun spoken() {
+        val before = free; launch(); shot("80-start"); tap("Speak"); obj("NFD Voice is missing"); shot("81-voice-fehlt"); tap("Not now"); tap("Add expense"); obj("Speak"); shot("82-neu")
+        val m = model()
+        main { m.heard("""{"format":1,"pieces":[[{"text":"20.000 nafta.","language":"es","score":-0.1}],[{"text":"5.000 pH.","language":"de","score":-0.4}],[{"text":"12.500 Milch.","language":"de","score":-0.04}],[{"text":"38.000.","language":"es","score":-0.12}],[{"text":"Toilettenpapier.","language":"de","score":-0.09}],[{"text":"9.000 Schnurps","language":"de","score":-0.5}]]}""") }
+        obj("What I heard"); obj("Gasoline"); obj("Toll"); shot("83-gehoert"); reach("Not sure, please check"); shot("84-unsicher")
+        main { m.heard("""{"pieces":[[{"text":"Brot","score":-0.1}]]}""") }; tap("Save"); obj("Enter an amount for Bread, or remove it"); reach("Bread"); tap("Bread", "4", "000", "Save amount"); obj("What I heard"); tap("Save"); obj("Settings")
+        assertEquals(before - 88500, free); val new = main { store.data.entries.takeLast(6) }; assertEquals(listOf("transport/fuel", "transport/toll", "food/dairy", "hygiene/paper", null, "food/bread"), new.map { it.parts.single().category })
+        tap("Undo"); Thread.sleep(500); assertEquals(before, free)
+        main { m.heard("""{"pieces":[]}""") }; obj("No amount was understood. Try “50.000 nafta”.")
     }
 
     @Test fun selectAndTrash() {

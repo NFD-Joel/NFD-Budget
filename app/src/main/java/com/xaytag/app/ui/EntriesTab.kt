@@ -82,7 +82,7 @@ fun EntriesTab(model: BudgetModel) {
                 if (list.isEmpty()) item { Hint(if (query.isNullOrBlank()) "Nothing here yet." else "Nothing found.", Modifier.fillMaxWidth().padding(30.dp)) }
             }
         }
-        if (model.selected.isEmpty()) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), Arrangement.spacedBy(10.dp)) { Plus("Scan receipt", icon = R.drawable.scan, soft = true) { pickers.camera() }; Plus("Add expense") { model.add(if (filter == "in") Kind.INCOME else Kind.EXPENSE, filter == "wg" && d.flat.isNotEmpty()) } }
+        if (model.selected.isEmpty()) Row(Modifier.align(Alignment.BottomEnd).padding(16.dp), Arrangement.spacedBy(10.dp)) { Plus("Speak", icon = R.drawable.mic, soft = true) { pickers.speak() }; Plus("Scan receipt", icon = R.drawable.scan, soft = true) { pickers.camera() }; Plus("Add expense") { model.add(if (filter == "in") Kind.INCOME else Kind.EXPENSE, filter == "wg" && d.flat.isNotEmpty()) } }
     }
 }
 

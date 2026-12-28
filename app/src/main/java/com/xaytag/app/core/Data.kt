@@ -55,7 +55,7 @@ val DEFAULT_CATEGORIES: List<Category> =
     group("food", "Food", "green", "vegetables|Vegetables", "fruit|Fruit", "meat|Meat", "bread|Bread", "dairy|Milk, cheese, eggs", "basics|Rice, pasta and more", "drinks|Drinks", "snacks|Snacks") +
     group("hygiene", "Hygiene", "teal", "paper|Toilet paper", "wash|Shampoo and soap", "teeth|Teeth", "cotton|Cotton swabs") +
     group("household", "Household", "violet", "cleaning|Cleaning", "kitchen|Kitchen things") +
-    group("transport", "Transport", "yellow", "fuel|Fuel", "repair|Repairs", "bus|Bus and taxi") +
+    group("transport", "Transport", "yellow", "fuel|Fuel", "toll|Tolls", "repair|Repairs", "bus|Bus and taxi") +
     group("out", "Eating out", "red", "restaurant|Restaurant", "coffee|Coffee and bakery") +
     group("home", "Home", "violet", "rent|Rent", "power|Electricity", "water|Water", "trash|Trash", "internet|Internet", "phone|Phone", "gas|Gas") +
     group("health", "Health", "red", "pharmacy|Pharmacy", "doctor|Doctor") +

@@ -67,16 +67,16 @@ private fun About(model: BudgetModel, s: Screen.Edit, more: @Composable () -> Un
 @Composable
 private fun PartView(model: BudgetModel, s: Screen.Edit, n: Int, photo: () -> Unit) {
     val e = s.draft; val p = e.parts.getOrNull(n) ?: return LaunchedEffect(Unit) { s.at = null }
-    val d = model.store.data; val colors = MaterialTheme.colorScheme; val m = model.store.money; val single = e.parts.size == 1
+    val d = model.store.data; val colors = MaterialTheme.colorScheme; val m = model.store.money; val single = e.parts.size == 1 && !s.spoken
     val focus = LocalFocusManager.current; val pickers = LocalPickers.current
     val typing = WindowInsets.isImeVisible
     var pick by remember { mutableStateOf(false) }; var split by remember { mutableStateOf(false) }; var foreign by remember { mutableStateOf(false) }
     val f = Format(m.comma)
     val shown = if (s.typed.done || s.typed.text.isEmpty()) m.show(p.amount) else f.dress(s.typed.text)
     KeyLayout(4, 0, if (typing) 0.dp else 56.dp, Modifier.navigationBarsPadding().imePadding(), header = {
-        BackHeader(if (!single) "Item" else if (s.new) "New ${e.kind.word()}" else "Edit ${e.kind.word()}", if (!single) e.title.ifEmpty { "Receipt" } else null, model::back) {
+        BackHeader(if (!single) "Item" else if (s.new) "New ${e.kind.word()}" else "Edit ${e.kind.word()}", if (!single) e.title.ifEmpty { if (s.spoken) null else "Receipt" } else null, model::back) {
             if (single && !s.new) IconButton({ model.delete(setOf(e.id)) }) { Icon(painterResource(R.drawable.trash), "Delete") }
-            if (!single) IconButton({ model.removePart(s, n) }) { Icon(painterResource(R.drawable.trash), "Remove item") }
+            if (e.parts.size > 1) IconButton({ model.removePart(s, n) }) { Icon(painterResource(R.drawable.trash), "Remove item") }
             TextButton({ focus.clearFocus(); model.save(s) }) { Text(if (single) "Save" else "Done") }
         }
     }, top = {
@@ -105,7 +105,7 @@ private fun PartView(model: BudgetModel, s: Screen.Edit, n: Int, photo: () -> Un
             About(model, s) { if (e.kind == Kind.EXPENSE && d.settings.shared && d.flat.isNotEmpty()) Soft("Shared", active = p.split != null, icon = R.drawable.house) { model.share(s, n) } }
             if (p.split != null) Card { Line(R.drawable.split, d.who(p.split, p.amount, m::show), "Tap to change who pays how much", onClick = { split = true }) }
             if (single && s.new && s.jpeg == null && e.kind == Kind.EXPENSE && p.amount == 0L) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
-                Soft("Photo", Modifier.weight(1f), icon = R.drawable.scan) { pickers.camera() }; Soft("Gallery", Modifier.weight(1f), icon = R.drawable.camera) { pickers.gallery() }; Soft("PDF", Modifier.weight(1f), icon = R.drawable.file) { pickers.file() }
+                Soft("Speak", Modifier.weight(1.25f), icon = R.drawable.mic) { pickers.speak() }; Soft("Photo", Modifier.weight(1.25f), icon = R.drawable.scan) { pickers.camera() }; Soft("Gallery", Modifier.weight(1f)) { pickers.gallery() }; Soft("PDF", Modifier.weight(0.7f)) { pickers.file() }
             }
             if (single && (s.jpeg != null || e.photo != null)) Card { Line(R.drawable.scan, "Receipt photo", onClick = photo) }
             if (single && e.kind == Kind.EXPENSE && p.amount != 0L) Card { Line(R.drawable.plus, "Split into several items", onClick = { model.addPart(s) }) }
@@ -124,9 +124,9 @@ private fun PartsView(model: BudgetModel, s: Screen.Edit, photo: () -> Unit) {
     var pick by remember { mutableStateOf<Int?>(null) }; var name by remember { mutableStateOf(false) }
     val total = s.receipt?.total; val off = if (total != null) total - e.total else 0
     Column(Modifier.fillMaxSize()) {
-        BackHeader(e.title.ifEmpty { "Receipt" }, plural(e.parts.size, "item"), model::back) {
+        BackHeader(e.title.ifEmpty { if (s.spoken) "What I heard" else "Receipt" }, if (s.spoken && e.parts.size > 1) "${e.parts.size} entries" else plural(e.parts.size, "item"), model::back) {
             if (!s.new) IconButton({ model.delete(setOf(e.id)) }) { Icon(painterResource(R.drawable.trash), "Delete") }
-            IconButton({ name = true }) { Icon(painterResource(R.drawable.edit), "Rename") }
+            if (!s.spoken) IconButton({ name = true }) { Icon(painterResource(R.drawable.edit), "Rename") }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             item { About(model, s) { if (s.jpeg != null || e.photo != null) Soft("Photo", icon = R.drawable.scan, onClick = photo) } }
@@ -144,9 +144,10 @@ private fun PartsView(model: BudgetModel, s: Screen.Edit, photo: () -> Unit) {
                 Card(Modifier.clickable { model.openPart(s, n) }) {
                     Column(Modifier.padding(16.dp, 11.dp)) {
                         Row {
-                            Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { "Item ${n + 1}" }, style = MaterialTheme.typography.titleMedium); Small(if (p.split != null) d.who(p.split, p.amount, model::money) else p.raw.ifEmpty { "Only you" }) }
+                            Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { "Item ${n + 1}" }, style = MaterialTheme.typography.titleMedium); Small(if (p.split != null) d.who(p.split, p.amount, model::money) else if (s.spoken) "“${p.raw}”".takeIf { p.raw.isNotEmpty() }.orEmpty() else p.raw.ifEmpty { "Only you" }) }
                             Text(model.money(p.amount), style = MaterialTheme.typography.titleMedium.merge(DIGITS))
                         }
+                        if (p in s.doubts) Small(if (p.amount == 0L) "The amount is missing" else if (p.name.isEmpty()) "What was it?" else "Not sure, please check", Modifier.padding(top = 3.dp), colors.error)
                         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(7.dp)) {
                             Soft(d.label(p.category), Modifier.weight(1f, false).semantics { contentDescription = "Category of ${p.name}: ${d.label(p.category)}" }, dot = colorOf(d, p.category)) { pick = n }
                             if (d.settings.shared && d.flat.isNotEmpty()) Soft("Shared", Modifier.semantics { contentDescription = "Share ${p.name}" }, active = p.split != null, icon = R.drawable.house) { model.share(s, n) }
@@ -166,6 +167,7 @@ private fun PartsView(model: BudgetModel, s: Screen.Edit, photo: () -> Unit) {
         Actions {
             val pickers = LocalPickers.current
             if (s.new && s.jpeg != null) Action(R.drawable.camera, "Again") { model.screens.remove(s); pickers.camera() }
+            if (s.spoken) Action(R.drawable.mic, "Say more") { pickers.speak() }
             Action(R.drawable.plus, "Add item") { model.addPart(s) }
             if (d.settings.shared && d.flat.isNotEmpty()) Action(R.drawable.house, "All shared") { model.share(s, null) }
             Action(R.drawable.check, "Save", colors.primary) { model.save(s) }

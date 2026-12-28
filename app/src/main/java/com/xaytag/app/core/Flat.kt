@@ -37,6 +37,7 @@ private val WORDS = mapOf(
 )
 /** Die Namen, die die App selbst vergibt, auch in der Sprache der Mitbewohner. */
 private val NAMES = """
+Toll|Maut|Peaje
 Cucumber|Gurke|Pepino
 Tomatoes|Tomaten|Tomates
 Potatoes|Kartoffeln|Papas

@@ -18,7 +18,7 @@ class Money(val places: Int, val comma: Boolean) {
 
 private fun Split.map() = linkedMapOf("people" to people, "amounts" to amounts)
 fun Data.map() = linkedMapOf<String, Any?>(
-    "app" to "NFD Budget", "format" to 1,
+    "app" to "NFD Budget", "format" to 2,
     "settings" to settings.run { linkedMapOf("currency" to currency, "comma" to comma, "start" to start, "salary" to salary, "payDay" to payDay, "salaryAccount" to salaryAccount, "bySalary" to bySalary, "carry" to carry, "shared" to shared, "listLanguage" to listLanguage, "accents" to accents, "vibrate" to vibrate, "lock" to lock, "remind" to remind, "lastAccount" to lastAccount, "rates" to rates) },
     "categories" to categories.map { linkedMapOf("id" to it.id, "name" to it.name, "parent" to it.parent, "color" to it.color, "limit" to it.limit) },
     "accounts" to accounts.map { linkedMapOf("id" to it.id, "name" to it.name, "start" to it.start) }, "people" to people.map { linkedMapOf("id" to it.id, "name" to it.name, "active" to it.active) },
@@ -49,7 +49,9 @@ private class Get(any: Any?) {
 fun readData(any: Any?): Data {
     val g = Get(any); val s = Get(g.m["settings"]); val d = Settings()
     val accounts = g.list("accounts").mapNotNull { a -> a.or("id")?.let { Account(it, a.text("name", it, 60), a.num("start") ?: 0) } }.distinctBy { it.id }.ifEmpty { Data().accounts }
-    val cats = g.list("categories").mapNotNull { c -> c.or("id")?.let { Category(it, c.text("name", it, 60), c.or("parent"), c.text("color").takeIf { x -> x in COLORS } ?: "green", c.num("limit")?.takeIf { x -> x > 0 }) } }.distinctBy { it.id }.ifEmpty { DEFAULT_CATEGORIES }
+    var cats = g.list("categories").mapNotNull { c -> c.or("id")?.let { Category(it, c.text("name", it, 60), c.or("parent"), c.text("color").takeIf { x -> x in COLORS } ?: "green", c.num("limit")?.takeIf { x -> x > 0 }) } }.distinctBy { it.id }.ifEmpty { DEFAULT_CATEGORIES }
+    // Neu in Format 2
+    if ((g.num("format") ?: 1) < 2 && cats.any { it.id == "transport" } && cats.none { it.id == "transport/toll" }) cats = cats.toMutableList().also { l -> val at = l.indexOfLast { it.id == "transport/fuel" || it.id == "transport" }; l.add(at + 1, Category("transport/toll", "Tolls", "transport", l.first { it.id == "transport" }.color)) }
     val tops = cats.filter { it.parent == null }.map { it.id }.toSet()
     return Data(
         Settings(

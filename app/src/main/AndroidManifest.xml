@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Zum Einsprechen, die App selbst braucht kein Mikrofon -->
+    <queries>
+        <package android:name="com.xaytag.voice" />
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="true"

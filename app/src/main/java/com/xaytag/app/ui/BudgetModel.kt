@@ -39,6 +39,10 @@ sealed interface Screen {
         var typed by mutableStateOf(Input())
         /** Kategorien, die der Nutzer selbst gewählt hat. Die rät die App nicht mehr um. */
         val chosen = HashSet<Int>()
+        /** Eingesprochen: jeder Posten wird ein eigener Eintrag. */
+        var spoken = false
+        /** Gehörte Wörter, bei denen die App nicht sicher ist. */
+        var doubts by mutableStateOf<Set<Part>>(emptySet())
     }
     class OfCategory(val id: String, val period: Period) : Screen
     data object Categories : Screen
@@ -61,6 +65,8 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     var message by mutableStateOf<Message?>(null)
     var selected by mutableStateOf<Set<String>>(emptySet())
     var want by mutableStateOf<Want?>(null)
+    /** NFD Voice fehlt noch. */
+    var needVoice by mutableStateOf(false)
     var reading by mutableStateOf(false); private set
     var open by mutableStateOf(!store.settings.lock); private set
     /** Kamera oder Dateiauswahl ist offen, danach nicht gleich wieder sperren. */
@@ -83,9 +89,9 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
         val s = screens.lastOrNull()
         if (s == null) { if (selected.isNotEmpty()) selected = emptySet() else if (shown != null) shown = null else show(Tab.MONTH); return }
         if (s is Screen.Edit) {
-            if (s.at != null && s.draft.parts.size > 1) { s.at = null; return }
+            if (s.at != null && (s.draft.parts.size > 1 || s.spoken)) { s.at = null; return }
             screens.removeAt(screens.lastIndex)
-            if (s.draft != s.first && (s.draft.total != 0L || s.jpeg != null)) message = Message("Not saved", "Continue") { screens += s }
+            if ((s.draft != s.first || s.spoken) && (s.draft.total != 0L || s.jpeg != null)) message = Message("Not saved", "Continue") { screens += s }
             return
         }
         screens.removeAt(screens.lastIndex)
@@ -109,7 +115,7 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     /** Die üblichen Leute für neue geteilte Posten. */
     fun set(s: Screen.Edit, work: (Entry) -> Entry) { s.draft = work(s.draft) }
     fun part(s: Screen.Edit, n: Int, work: (Part) -> Part) = set(s) { e -> e.copy(parts = e.parts.mapIndexed { i, p -> if (i == n) work(p) else p }) }
-    fun openPart(s: Screen.Edit, n: Int) { s.at = n; s.typed = Input(store.money.plain(s.draft.parts[n].amount), done = true) }
+    fun openPart(s: Screen.Edit, n: Int) { s.doubts -= s.draft.parts[n]; s.at = n; s.typed = Input(store.money.plain(s.draft.parts[n].amount), done = true) }
     fun key(s: Screen.Edit, k: String) {
         val n = s.at ?: return
         s.typed = when (k) { "erase" -> s.typed.erase(); "clear" -> Input(); "000" -> if (s.typed.done || !s.typed.text.lastOrNull().let { it != null && it.isDigit() } || s.typed.text.takeLastWhile { it.isDigit() || it == '.' } == "0") s.typed else s.typed.type("000"); "." -> if (store.money.places == 0) s.typed else s.typed.type(k); else -> s.typed.type(k) }
@@ -119,7 +125,7 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
         val guess = if (n in s.chosen || s.draft.kind != Kind.EXPENSE || text.isBlank()) null else store.data.guess(text).category
         part(s, n) { it.copy(name = text, category = if (n in s.chosen) it.category else guess ?: it.category) }
     }
-    fun category(s: Screen.Edit, n: Int, id: String?) { s.chosen += n; part(s, n) { it.copy(category = id) } }
+    fun category(s: Screen.Edit, n: Int, id: String?) { s.chosen += n; s.doubts -= s.draft.parts[n]; part(s, n) { it.copy(category = id) } }
     fun share(s: Screen.Edit, n: Int?) {
         if (store.data.flat.isEmpty()) { message = Message("Add your flatmates in Shared first"); return }
         val list = if (n == null) s.draft.parts.indices.toList() else listOf(n)
@@ -127,11 +133,13 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
         set(s) { e -> e.copy(parts = e.parts.mapIndexed { i, p -> if (i !in list) p else if (!on) p.copy(split = null) else p.copy(split = p.split ?: everyone()) }) }
     }
     fun addPart(s: Screen.Edit, amount: Long = 0) { set(s) { it.copy(parts = it.parts + Part("", amount)) }; openPart(s, s.draft.parts.lastIndex) }
-    fun removePart(s: Screen.Edit, n: Int) { if (s.draft.parts.size > 1) { set(s) { it.copy(parts = it.parts.filterIndexed { i, _ -> i != n }) }; s.chosen.clear(); s.chosen += s.draft.parts.indices; if (s.draft.parts.size == 1) openPart(s, 0) else s.at = null } }
+    fun removePart(s: Screen.Edit, n: Int) { if (s.spoken && s.draft.parts.size > 1) { set(s) { it.copy(parts = it.parts.filterIndexed { i, _ -> i != n }) }; s.chosen.clear(); s.at = null } else if (s.draft.parts.size > 1) { set(s) { it.copy(parts = it.parts.filterIndexed { i, _ -> i != n }) }; s.chosen.clear(); s.chosen += s.draft.parts.indices; if (s.draft.parts.size == 1) openPart(s, 0) else s.at = null } }
 
     fun save(s: Screen.Edit) {
         val e = s.draft
-        if (e.parts.size > 1 && s.at != null) { s.at = null; return }
+        if ((e.parts.size > 1 || s.spoken) && s.at != null) { s.at = null; return }
+        // Ein fehlender Betrag darf nicht still verschwinden
+        if (s.spoken) e.parts.firstOrNull { it.amount == 0L }?.let { message = Message("Enter an amount for ${it.name.ifEmpty { "every item" }}, or remove it"); return }
         if (e.total == 0L && e.parts.size == 1) { message = Message("Enter an amount"); return }
         if (e.kind == Kind.TRANSFER && (e.to == null || e.to == e.account)) { message = Message("Choose two different accounts"); return }
         val parts = e.parts.filter { it.amount != 0L }.map { p -> if (e.kind != Kind.EXPENSE) p.copy(category = null, split = null) else if (e.payer != ME && p.split == null) p.copy(split = everyone()) else p }
@@ -142,6 +150,13 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
         if (e.kind == Kind.EXPENSE) e.parts.forEachIndexed { n, p -> val word = p.raw.ifEmpty { p.name }; if (word.isNotBlank() && (n in s.chosen || p.raw.isNotEmpty())) d = d.learn(word, p.category, p.name.takeIf { p.raw.isNotEmpty() }) }
         val photo = if (s.jpeg != null) "${e.id.filter { it.isLetterOrDigit() }}.jpg" else e.photo
         val done = e.copy(title = title, parts = parts, photo = photo)
+        if (s.spoken && parts.size > 1) {
+            val each = parts.mapIndexed { n, p -> e.copy(id = id(), title = p.name.trim(), parts = listOf(p), made = e.made + n) }
+            store.change { d.copy(settings = d.settings.copy(lastAccount = if (e.payer == ME) e.account else d.settings.lastAccount), entries = d.entries + each) }
+            screens.remove(s); val ids = each.map { it.id }.toSet()
+            message = Message("${each.size} saved, ${money(store.data.month(period, today).free)} free") { store.change { x -> x.copy(entries = x.entries.filter { it.id !in ids }) } }
+            return
+        }
         s.jpeg?.let { j -> viewModelScope.launch { store.keepPhoto(photo!!, j) } }
         store.change { d.copy(settings = d.settings.copy(lastAccount = if (e.kind == Kind.EXPENSE && e.payer == ME) e.account else d.settings.lastAccount), entries = if (d.entries.any { it.id == e.id }) d.entries.map { if (it.id == e.id) done else it } else d.entries + done) }
         screens.remove(s)
@@ -183,6 +198,22 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
             x.items.isEmpty() -> Message(if (x.total != null) "Only the total could be read" else "Nothing could be read. Enter it yourself, the photo is kept.")
             else -> null
         }
+    }
+
+    // Einsprechen
+
+    fun hints() = store.data.hints(store.money)
+    /** Antwort von NFD Voice. Gespeichert wird erst, wenn der Nutzer die Liste gesehen hat. */
+    fun heard(json: String) {
+        val r = SpokenReader(store.data, store.money.places).read(readHeard(json))
+        if (r.items.isEmpty()) { message = Message("No amount was understood. Try “50.000 nafta”."); return }
+        val new = r.items.map { i -> store.data.recognize(i.name).let { (n, c, _) -> Part(if (c != null) n else i.name, i.amount ?: 0, c, if (i.shared && store.settings.shared && store.data.flat.isNotEmpty()) everyone() else null, i.name) } }
+        val doubts = new.filterIndexed { n, p -> r.items[n].doubt || p.amount == 0L }.toSet()
+        val old = screens.lastOrNull() as? Screen.Edit
+        if (old != null && old.spoken) { old.draft = old.draft.copy(parts = old.draft.parts + new); old.doubts += doubts; old.at = null; return }
+        val e = (if (old != null && old.new && old.draft.total == 0L) old.draft else blank(Kind.EXPENSE)).copy(kind = Kind.EXPENSE, title = "", parts = new).let { if (r.yesterday) it.copy(day = today.minusDays(1)) else it }
+        screens.removeAll { it is Screen.Edit && it.new && it.draft.total == 0L }
+        go(Screen.Edit(e, true, e, null).also { it.spoken = true; it.doubts = doubts })
     }
 
     // Lohn

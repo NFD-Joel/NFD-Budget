@@ -39,7 +39,7 @@ val LocalTouch = staticCompositionLocalOf { true }
 val LocalColorful = staticCompositionLocalOf { true }
 
 /** Kamera und Dateiauswahl, von überall erreichbar. */
-class Pickers(val camera: () -> Unit, val gallery: () -> Unit, val file: () -> Unit)
+class Pickers(val camera: () -> Unit, val gallery: () -> Unit, val file: () -> Unit, val speak: () -> Unit)
 val LocalPickers = staticCompositionLocalOf<Pickers> { error("Pickers") }
 
 @Composable
@@ -78,6 +78,12 @@ fun Root(model: BudgetModel) {
         BackHandler(model.open && (model.screens.isNotEmpty() || model.selected.isNotEmpty() || model.shown != null || model.tab != Tab.MONTH), model::back)
         // Beim Eintragen oben, damit die Tasten frei bleiben
         if ((model.screen as? Screen.Edit)?.at != null) SnackbarHost(snack, Modifier.align(Alignment.TopCenter).statusBarsPadding()) else SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 76.dp))
+        if (model.needVoice) {
+            val context = LocalContext.current
+            AlertDialog({ model.needVoice = false }, title = { Text("NFD Voice is missing") }, text = { Text("It turns speech into text on this phone, without internet. Add it in Obtainium like the other NFD apps. Everything else here works without it.") },
+                confirmButton = { TextButton({ model.needVoice = false; context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("NFD Voice", "https://github.com/NFD-Joel/NFD-Voice")); model.message = Message("Address copied, paste it in Obtainium") }) { Text("Copy address") } },
+                dismissButton = { TextButton({ model.needVoice = false }) { Text("Not now") } })
+        }
         if (model.reading) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(enabled = false) {}, Alignment.Center) {
             Column(Modifier.clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(34.dp, 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(); Text("Reading the receipt…", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
@@ -92,10 +98,15 @@ private fun rememberPickers(model: BudgetModel): Pickers {
     val picture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) model.scan(it) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) model.scan(it) }
     fun open(what: String, work: () -> Unit) { model.outside = true; runCatching(work).onFailure { model.outside = false; model.message = Message("No $what app found") } }
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == Activity.RESULT_OK) r.data?.getStringExtra("result")?.let(model::heard) }
     return remember(model) {
         Pickers(
             { open("camera") { photo.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, model.capture()).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)) } },
             { open("gallery") { picture.launch("image/*") } }, { open("file") { file.launch(arrayOf("application/pdf", "image/*")) } },
+            {
+                model.outside = true
+                runCatching { voice.launch(Intent("com.xaytag.voice.LISTEN").setPackage("com.xaytag.voice").putExtra("title", "What did you spend?").putExtra("words", model.hints())) }.onFailure { model.outside = false; model.needVoice = true }
+            },
         )
     }
 }

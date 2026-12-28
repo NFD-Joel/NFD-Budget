@@ -151,4 +151,41 @@ class CoreTest {
             val paper = u in -180.0..180.0 && v in -330.0..330.0; val ink = paper && u in -150.0..150.0 && Math.floorMod(v.toInt(), 30) < 10; val light = 0.55 + 0.45 * x / w; px[y * w + x] = ((if (!paper) 50 else if (ink) 90 else 235) * light).toInt().toByte() }
         val g = Scan.crop(Gray(w, h, px)); assertTrue("${g.w}x${g.h}", g.w in 340..460 && g.h in 600..740); val f = Scan.flatten(g); assertEquals(4f, Scan.angle(f), 0.6f); assertEquals(0f, Scan.angle(Scan.straighten(f)), 0.5f)
     }
+
+    private val pyg = SpokenReader(Data(), 0)
+    private fun say(t: String) = pyg.items(t).joinToString("; ") { "${it.amount} ${it.name}" }
+    /** Beträge und Wörter, wie die Erkennung sie schreibt. */
+    @Test fun spoken() {
+        for ((t, w) in listOf(
+            "20.000 nafta." to "20000 nafta", "50 mil nafta" to "50000 nafta", "5000 p.h." to "5000 ph", "35.000 425 Toilettenpapier" to "35425 Toilettenpapier", "12.500 mil." to "12500 ", "80.726 por carne vacuna." to "80726 carne vacuna",
+            "7.000 Brot und 4.000 Butter." to "7000 Brot; 4000 Butter", "Nafta 60.000, almuerzo 25.000" to "60000 Nafta; 25000 almuerzo", "Nafta 60.000 y 5.000 peaje" to "60000 Nafta; 5000 peaje", "Zehntausend, Zweihundert, Zwanzig, Wattestäbchen" to "10220 Wattestäbchen",
+            "zwölftausendfünfhundert Milch" to "12500 Milch", "treinta y ocho mil" to "38000 ", "treinta y ocho mil quinientos veinticinco pan" to "38525 pan", "veinte mil de nafta y quince mil peaje" to "20000 nafta; 15000 peaje", "un millón doscientos mil alquiler" to "1200000 alquiler", "1.200.000 Miete" to "1200000 Miete",
+            "Ich habe gestern 45.000 für Fleisch ausgegeben" to "45000 Fleisch", "gasté 15.000 guaraníes en una pizza" to "15000 pizza", "2 cervezas 14.000" to "14000 2 cervezas", "25.000 Brot und Milch" to "25000 Brot und Milch", "Toilettenpapier" to "null Toilettenpapier", "1." to "", "" to "", "Coca Cola 2 Liter 15.000" to "15000 Coca Cola 2 Liter", "siebentausend Brot" to "7000 Brot", "fünfundzwanzigtausend" to "25000 ", "mil quinientos pan" to "1500 pan", "10.000 Milch 20.000 Brot 5.000" to "10000 Milch; 20000 Brot; 5000 ",
+        )) assertEquals(t, w, say(t))
+        val eur = SpokenReader(Data(Settings(currency = "EUR", comma = true)), 2)
+        for ((t, w) in listOf("3,50 Brot" to 350L, "12 Euro Pizza" to 1200L, "2.50 pan" to 250L, "1.200 Miete" to 120000L, "zwanzig Euro Benzin" to 2000L)) assertEquals(t, w, eur.items(t).single().amount)
+    }
+
+    @Test fun spokenPieces() {
+        fun h(vararg t: Pair<String, Double>) = t.map { Heard(it.first, it.second) }
+        val r = pyg.read(listOf(h("20.000 Nasta." to -0.19, "20.000 Nasta." to -0.29), h("5.000 pH." to -0.39), h("12.500 Milch." to -0.03, "12.500 mil." to -0.37), h("38.000." to -0.12), h("Toilettenpapier." to -0.09, "20.000 papel." to -0.9), h("1." to -0.3), h("7.000 Brot und 4.000 Butter." to -0.11, "7.000 brot y 4.000 butas." to -0.28)))
+        assertEquals(listOf(20000L, 5000L, 12500L, 38000L, 7000L, 4000L), r.items.map { it.amount }); assertEquals(listOf("transport/fuel", "transport/toll", "food/dairy", "hygiene/paper", "food/bread", "food/dairy"), r.items.map { Data().recognize(it.name).second })
+        assertEquals(listOf(false, false, false, false, false, false), r.items.map { it.doubt }); assertFalse(r.yesterday)
+        // Andere Reihenfolge, uneinige Beträge, geteilt, gestern
+        val b = pyg.read(listOf(h("Seife" to -0.1), h("8.000" to -0.1), h("ayer 15.000 pan compartido" to -0.2, "50.000 pan" to -0.3), h("30.000 Schnurps" to -0.2), h("9.000" to -0.2)))
+        assertEquals(listOf(8000L to "Seife", 15000L to "pan", 30000L to "Schnurps", 9000L to ""), b.items.map { it.amount to it.name }); assertEquals(listOf(false, true, true, true), b.items.map { it.doubt }); assertTrue(b.yesterday && b.items[1].shared)
+        assertEquals("hygiene/paper", Data().recognize("Toiletten, Papier").second); assertEquals("hygiene/cotton", Data().recognize("Wattestäbschen").second); assertTrue(Data().recognize("Naffta").let { it.second == "transport/fuel" && it.third }); assertNull(Data().recognize("Haus").second)
+        // Gelerntes gilt auch für Verhörtes
+        assertEquals("clothes", Data().learn("Schnurps", "clothes").recognize("Schnurbs").second)
+        assertEquals(listOf(listOf(Heard("a", -0.5))), readHeard("""{"format":1,"pieces":[[{"text":"a","language":"de","score":-0.5}],[]]}""")); assertTrue(readHeard("x").isEmpty() && readHeard("[]").isEmpty())
+        val t = Data().hints(Money(0, true)); assertTrue(t, t.length < 1000 && t.endsWith("20.000 papel higiénico.")); assertTrue("3,50 Brot." in Data().hints(Money(2, true)))
+    }
+
+    @Test fun tollCategory() {
+        assertTrue(DEFAULT_CATEGORIES.any { it.id == "transport/toll" }); assertEquals("transport/toll", Data().guess("PEAJE RUTA 6").category)
+        val old = Data().copy(categories = DEFAULT_CATEGORIES.filter { it.id != "transport/toll" }); val m = LinkedHashMap(old.map()); m["format"] = 1
+        val now = readData(Json.read(Json.write(m))); assertEquals(DEFAULT_CATEGORIES.map { it.id }, now.categories.map { it.id })
+        // Wer sie danach löscht, bekommt sie nicht wieder
+        assertTrue(readData(Json.read(Json.write(old.map()))).categories.none { it.id == "transport/toll" })
+    }
 }
