@@ -22,7 +22,9 @@ class KlausDoor : Door() {
         val now = System.currentTimeMillis(); val account = store.settings.lastAccount.takeIf { a -> store.data.accounts.any { it.id == a } } ?: store.data.accounts[0].id
         val new = told.parts.mapIndexed { n, p -> Entry(UUID.randomUUID().toString(), Kind.EXPENSE, LocalDate.now().minusDays(if (told.yesterday) 1 else 0), p.name.trim(), listOf(p), account, made = now + n) }
         store.change { d -> d.copy(entries = d.entries + new) }; store.flush(); store.backup()
-        val cur = store.settings.currency; fun line(p: Part) = "${store.money.show(p.amount)} ${p.name.ifEmpty { "Expense" }}"; val cats = store.data.categories.associateBy { it.id }
+        val cur = store.settings.currency
+        fun line(p: Part) = "${store.money.show(p.amount)} ${p.name.ifEmpty { "Expense" }}"
+        val cats = store.data.categories.associateBy { it.id }
         val check = told.doubts.map { it.name.ifEmpty { "one item" } }.distinct()
         val where = if (new.size > 1) told.parts.joinToString { line(it) } else (told.parts[0].category?.let { cats[it]?.name } ?: "No category") + if (told.yesterday) ", yesterday" else ""
         return Done(new.joinToString(",") { it.id }, if (new.size == 1) "$cur ${line(told.parts[0])}" else "${new.size} expenses, $cur ${store.money.show(told.parts.sumOf { it.amount })}", where + if (check.isEmpty()) "" else ". Please check: ${check.joinToString()}", new.joinToString(",") { it.id })
