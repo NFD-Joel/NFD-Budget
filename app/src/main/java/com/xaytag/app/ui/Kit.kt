@@ -81,7 +81,7 @@ fun CheckBox(done: Boolean, modifier: Modifier = Modifier, size: Int = 24) {
 fun Header(title: String, sub: String, onTitle: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) =
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp, 10.dp, 6.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier).padding(8.dp, 2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (title.length > 14) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         content()

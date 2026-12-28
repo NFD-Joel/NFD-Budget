@@ -1,25 +1,21 @@
-# App-Vorlage
+# NFD Budget
 
-Grundgerüst der NFD-Apps: läuft auf GrapheneOS, wird von GitHub gebaut und über Obtainium aktualisiert.
-Kotlin und Jetpack Compose, ab Android 11, keine Google-Dienste.
+Ausgaben, Budget und WG-Kosten für Android, auch ohne Google (GrapheneOS). **Stand:** 0.1, frühe Version.
 
-**Wie eine NFD-App aussieht und funktioniert, steht in [NFD-APPS.md](NFD-APPS.md).**
+- Zeigt, wie viel du bis zum nächsten Lohn noch frei hast, auch pro Tag
+- Kassenbons fotografieren: Die App liest jede Zeile und ordnet sie einer Kategorie zu. Aus Korrekturen lernt sie
+- Kategorien mit Unterkategorien und Limits, Auswertung über Monate
+- WG: Kosten gleich oder mit festen Beträgen teilen, jedem eine Liste schicken, woher seine Kosten kommen (Deutsch, Spanisch, Englisch)
+- Fixkosten, Raten, Sparziele, mehrere Konten, Sicherung in einen Ordner, Export als CSV
 
-## Neue App anlegen
+**Kein Internet.** Die App hat die Berechtigung dafür nicht, auch Bons werden nur auf dem Handy gelesen.
 
-1. Oben auf **Use this template > Create a new repository**, Sichtbarkeit **Public**.
-2. Unter **Settings > Secrets and variables > Actions** das Secret `KEYSTORE_PASSWORD` anlegen: zufällig, mindestens
-   32 Zeichen. Auch im Passwort-Manager speichern, ohne es gibt es später keine Updates mehr.
-3. In `app.properties` Name und ID eintragen und auf `main` pushen.
-4. Unter **Actions > Signaturschlüssel erzeugen** auf **Run workflow**. Danach baut GitHub das erste Release.
+Texterkennung: [Tesseract](https://github.com/tesseract-ocr/tesseract) über [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android), QR-Codes: [ZXing](https://github.com/zxing/zxing), beide Apache 2.0.
 
-Jeder Push auf `main` ergibt ein neues Release. `dev` wird gebaut und im Emulator getestet.
-Diese README danach durch eine eigene ersetzen und `NFD-APPS.md` in der neuen App löschen, sie wird nur hier gepflegt.
+## Installieren
 
-## Installieren (Text für die README der App)
+In [Obtainium](https://github.com/ImranR98/Obtainium) die Adresse dieses Repos eintragen: `https://github.com/NFD-Joel/NFD-Budget`
 
-In [Obtainium](https://github.com/ImranR98/Obtainium) "Add App" wählen und die Adresse des Repos eintragen:
+## Für Entwickler
 
-```
-https://github.com/NFD-Joel/MeineApp
-```
+Aufbau und Gestaltung stehen im [Profil der NFD-Apps](https://github.com/NFD-Joel/app-template/blob/main/NFD-APPS.md). Entwickelt wird auf `dev`, jeder Push auf `main` ist ein Release. Alle Namen, Beträge und Bons in den Tests sind erfunden.

@@ -1,22 +1,51 @@
 package com.xaytag.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.xaytag.app.ui.AppModel
+import androidx.core.content.IntentCompat
+import com.xaytag.app.ui.BudgetModel
 import com.xaytag.app.ui.Root
 
 /** Im Manifest starten die Icons über activity-alias. Der erste heißt .MainActivity und darf nie umbenannt werden. */
 class AppActivity : ComponentActivity() {
-    private val model: AppModel by viewModels()
+    private val model: BudgetModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Sonst legt Android einen weißen Streifen hinter die drei Knöpfe.
         window.isNavigationBarContrastEnforced = false
+        if (savedInstanceState == null) take(intent)
         setContent { AppTheme { Root(model) } }
     }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); take(intent) }
+
+    private fun take(i: Intent) {
+        // Aus der Liste der letzten Apps kommt derselbe Auftrag noch einmal
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (i.action) {
+            ADD -> model.add()
+            SCAN -> model.want = BudgetModel.Want.CAMERA
+            MONTH -> model.home()
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let(model::scan)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val app = application as App
+        app.store.catchUp()
+        model.returned(app.left)
+        // Mit Sperre zeigt auch die Übersicht der letzten Apps nichts
+        if (app.store.settings.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    companion object { const val ADD = "com.xaytag.app.ADD"; const val SCAN = "com.xaytag.app.SCAN"; const val MONTH = "com.xaytag.app.MONTH" }
 }

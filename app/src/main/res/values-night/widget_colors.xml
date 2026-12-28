@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_background">#141415</color>
+    <color name="widget_card">#1F2022</color>
+    <color name="widget_text">#E8E8EA</color>
+    <color name="widget_muted">#A8A9AD</color>
+    <color name="widget_pill">#3D679F</color>
+</resources>

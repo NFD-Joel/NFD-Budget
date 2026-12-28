@@ -25,6 +25,7 @@ android {
         minSdk = 30
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += if (System.getenv("KEYSTORE_FILE").isNullOrBlank()) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
         versionCode = buildNumber
         versionName = "${config("version")}.$buildNumber"
         manifestPlaceholders["appName"] = config("name")
@@ -58,6 +59,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // Die Sprachdatei bleibt unkomprimiert, damit ihre Größe ablesbar ist
+    androidResources { noCompress += "traineddata" }
     lint { checkReleaseBuilds = false }
 }
 
@@ -68,6 +71,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Kassenbons lesen, ganz auf dem Handy: Texterkennung Tesseract und QR-Codes mit ZXing
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
