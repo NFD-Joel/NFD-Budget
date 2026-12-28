@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import com.xaytag.app.App
 import com.xaytag.app.R
 import com.xaytag.app.core.*
+import com.xaytag.app.data.told
 import com.xaytag.app.data.Pdf
 import com.xaytag.app.data.Reader
 import com.xaytag.app.data.plural
@@ -205,15 +206,21 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     fun hints() = store.data.hints(store.money)
     /** Antwort von NFD Voice. Gespeichert wird erst, wenn der Nutzer die Liste gesehen hat. */
     fun heard(json: String) {
-        val r = SpokenReader(store.data, store.money.places).read(readHeard(json))
-        if (r.items.isEmpty()) { message = Message("No amount was understood. Try “50.000 nafta”."); return }
-        val new = r.items.map { i -> store.data.recognize(i.name).let { (n, c, _) -> Part(if (c != null) n else i.name, i.amount ?: 0, c, if (i.shared && store.settings.shared && store.data.flat.isNotEmpty()) everyone() else null, i.name) } }
-        val doubts = new.filterIndexed { n, p -> r.items[n].doubt || p.amount == 0L }.toSet()
+        val r = store.told(json)
+        if (r.parts.isEmpty()) { message = Message("No amount was understood. Try “50.000 nafta”."); return }
+        val new = r.parts; val doubts = r.doubts
         val old = screens.lastOrNull() as? Screen.Edit
         if (old != null && old.spoken) { old.draft = old.draft.copy(parts = old.draft.parts + new); old.doubts += doubts; old.at = null; return }
         val e = (if (old != null && old.new && old.draft.total == 0L) old.draft else blank(Kind.EXPENSE)).copy(kind = Kind.EXPENSE, title = "", parts = new).let { if (r.yesterday) it.copy(day = today.minusDays(1)) else it }
         screens.removeAll { it is Screen.Edit && it.new && it.draft.total == 0L }
         go(Screen.Edit(e, true, e, null).also { it.spoken = true; it.doubts = doubts })
+    }
+
+    /** Aus der Meldung von Klaus: ein Eintrag geht gleich auf, mehrere stehen oben in der Liste. */
+    fun showEntries(ids: List<String>) {
+        val list = store.data.entries.filter { it.id in ids && it.deleted == null }
+        if (list.isEmpty()) { message = Message("This entry no longer exists"); return }
+        if (list.size == 1 && screens.none { it is Screen.Edit }) { home(); edit(list[0]) } else { home(); if (screens.isEmpty()) show(Tab.ENTRIES) }
     }
 
     // Lohn

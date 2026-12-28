@@ -35,6 +35,7 @@ class AppActivity : ComponentActivity() {
             SCAN -> model.want = BudgetModel.Want.CAMERA
             SPEAK -> model.want = BudgetModel.Want.SPEAK
             HEARD -> i.getStringExtra("result")?.take(20_000)?.let(model::heard)
+            com.xaytag.app.data.Door.SHOW -> i.data?.schemeSpecificPart?.split(',')?.let(model::showEntries)
             MONTH -> model.home()
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let(model::scan)
         }
