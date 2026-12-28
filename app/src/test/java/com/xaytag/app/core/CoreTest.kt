@@ -164,6 +164,8 @@ class CoreTest {
         )) assertEquals(t, w, say(t))
         val eur = SpokenReader(Data(Settings(currency = "EUR", comma = true)), 2)
         for ((t, w) in listOf("3,50 Brot" to 350L, "12 Euro Pizza" to 1200L, "2.50 pan" to 250L, "1.200 Miete" to 120000L, "zwanzig Euro Benzin" to 2000L)) assertEquals(t, w, eur.items(t).single().amount)
+        // Auch wer Punkte als Komma schreibt: Drei Ziffern dahinter sind Tausender
+        assertEquals(3000000L, SpokenReader(Data(Settings(currency = "USD", comma = false)), 2).items("30.000 almuerzo").single().amount)
     }
 
     @Test fun spokenPieces() {
