@@ -26,6 +26,11 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <!-- Fotos und PDF-Rechnungen aus anderen Apps -->
+            <!-- Ausgaben, die Klaus gehört hat. Sie stehen erst nur in der Liste. -->
+            <intent-filter>
+                <action android:name="com.xaytag.budget.HEARD" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <intent-filter android:label="Read receipt">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

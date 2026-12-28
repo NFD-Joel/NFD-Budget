@@ -191,6 +191,7 @@ class DeviceTest {
         main { m.heard("""{"pieces":[[{"text":"Brot","score":-0.1}]]}""") }; tap("Save"); obj("Enter an amount for Bread, or remove it"); reach("Bread"); tap("Bread", "4", "000", "Save amount"); obj("What I heard"); tap("Save"); obj("Settings")
         assertEquals(before - 88500, free); val new = main { store.data.entries.takeLast(6) }; assertEquals(listOf("transport/fuel", "transport/toll", "food/dairy", "hygiene/paper", null, "food/bread"), new.map { it.parts.single().category })
         tap("Undo"); Thread.sleep(500); assertEquals(before, free)
+        context.startActivity(Intent("com.xaytag.budget.HEARD").setPackage(context.packageName).putExtra("result", """{"pieces":[[{"text":"Gasté 30 mil en el almuerzo","score":-0.2}]]}""").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); obj("What I heard"); obj("Lunch"); obj("30.000"); device.pressBack(); obj("Settings")
         main { m.heard("""{"pieces":[]}""") }; obj("No amount was understood. Try “50.000 nafta”.")
     }
 
