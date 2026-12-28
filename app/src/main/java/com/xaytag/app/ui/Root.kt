@@ -53,7 +53,7 @@ fun Root(model: BudgetModel) {
         if (model.message === message) model.message = null
     }
     val pickers = rememberPickers(model)
-    LaunchedEffect(model.want, model.open) { if (model.want != null && model.open) { model.want = null; pickers.camera() } }
+    LaunchedEffect(model.want, model.open) { val want = model.want; if (want != null && model.open) { model.want = null; if (want == BudgetModel.Want.SPEAK) pickers.speak() else pickers.camera() } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalTouch provides model.store.settings.vibrate, LocalColorful provides model.store.settings.accents, LocalPickers provides pickers) {
             if (!model.open) Locked(model)

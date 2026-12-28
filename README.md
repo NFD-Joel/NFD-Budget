@@ -1,6 +1,6 @@
 # NFD Budget
 
-Ausgaben, Budget und WG-Kosten für Android, auch ohne Google (GrapheneOS). **Stand:** 0.2, frühe Version.
+Ausgaben, Budget und WG-Kosten für Android, auch ohne Google (GrapheneOS). **Stand:** 0.3, frühe Version.
 
 - Zeigt, wie viel du bis zum nächsten Lohn noch frei hast, auch pro Tag
 - Kassenbons fotografieren: Die App liest jede Zeile und ordnet sie einer Kategorie zu. Aus Korrekturen lernt sie

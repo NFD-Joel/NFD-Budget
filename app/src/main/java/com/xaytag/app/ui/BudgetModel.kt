@@ -55,7 +55,7 @@ sealed interface Screen {
 }
 
 class BudgetModel(application: Application) : AndroidViewModel(application) {
-    enum class Want { CAMERA }
+    enum class Want { CAMERA, SPEAK }
 
     private val app = application as App
     val store = app.store

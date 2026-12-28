@@ -78,6 +78,8 @@ fun SettingsScreen(model: BudgetModel) {
                     }
                 }
             }
+            item { SectionTitle("Quick settings tiles") }
+            item { TileList { model.message = Message(it) } }
             item { SectionTitle("Backup") }
             item {
                 Card {
