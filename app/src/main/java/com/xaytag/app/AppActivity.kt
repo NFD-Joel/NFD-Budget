@@ -33,7 +33,9 @@ class AppActivity : ComponentActivity() {
         when (i.action) {
             ADD -> model.add()
             SCAN -> model.want = BudgetModel.Want.CAMERA
+            SPEAK -> model.want = BudgetModel.Want.SPEAK
             HEARD -> i.getStringExtra("result")?.take(20_000)?.let(model::heard)
+            com.xaytag.app.data.Door.SHOW -> i.data?.schemeSpecificPart?.split(',')?.let(model::showEntries)
             MONTH -> model.home()
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let(model::scan)
         }
@@ -48,5 +50,5 @@ class AppActivity : ComponentActivity() {
         if (app.store.settings.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
-    companion object { const val HEARD = "com.xaytag.budget.HEARD"; const val ADD = "com.xaytag.app.ADD"; const val SCAN = "com.xaytag.app.SCAN"; const val MONTH = "com.xaytag.app.MONTH" }
+    companion object { const val HEARD = "com.xaytag.budget.HEARD"; const val ADD = "com.xaytag.app.ADD"; const val SCAN = "com.xaytag.app.SCAN"; const val SPEAK = "com.xaytag.app.SPEAK"; const val MONTH = "com.xaytag.app.MONTH" }
 }

@@ -49,7 +49,7 @@ private val EDGE = setOf("por", "fur", "de", "del", "en", "para", "von", "vom", 
 
 class SpokenReader(private val data: Data, private val places: Int) {
     private fun number(s: String): BigDecimal {
-        if (Regex("\\d{1,3}([.,]\\d{3})+").matches(s) && (places == 0 || s.count { it == '.' || it == ',' } > 1 || s.contains('.') == data.settings.comma)) return BigDecimal(s.filter(Char::isDigit))
+        if (Regex("\\d{1,3}([.,]\\d{3})+").matches(s) && (places != 3 || s.count { it == '.' || it == ',' } > 1)) return BigDecimal(s.filter(Char::isDigit))
         val i = s.indexOfLast { it == '.' || it == ',' }
         return if (i < 0) BigDecimal(s) else BigDecimal(s.take(i).filter(Char::isDigit) + "." + s.drop(i + 1))
     }

@@ -182,6 +182,21 @@ class DeviceTest {
         main { store.change { Data(Settings(currency = "PYG", comma = true)) } }; launch(); shot("61-empty"); tap("Start with your salary"); obj("Tap to enter"); tap("Tap to enter"); type("4.000.000"); device.findObjects(By.text("Save").pkg(context.packageName)).last().click(); obj("4.000.000 PYG"); shot("62-setup"); tap("Save"); obj("Income 4.000.000"); assertEquals(1, store.data.starts.size)
     }
 
+    private fun door(action: String?, extras: android.os.Bundle, method: String = "add") = context.contentResolver.call(android.net.Uri.parse("content://${context.packageName}.klaus"), method, action, extras)!!
+    private fun undoKlaus(r: android.os.Bundle) = door(null, android.os.Bundle().apply { putString("undo", r.getString("undo")) }, "undo")
+    private fun showKlaus(r: android.os.Bundle) = context.startActivity(Intent("com.xaytag.app.SHOW", android.net.Uri.fromParts("klaus", r.getString("id"), null)).setClassName(context.packageName, "com.xaytag.app.AppActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    /** Jede andere App wird abgewiesen, hier die Shell. */
+    private fun stranger(action: String): String = inst.uiAutomation.executeShellCommandRwe("content call --uri content://${context.packageName}.klaus --method add --arg $action --extra title:s:Fremd").let { p -> p[1].close(); android.os.ParcelFileDescriptor.AutoCloseInputStream(p[0]).use { it.readBytes() }; android.os.ParcelFileDescriptor.AutoCloseInputStream(p[2]).use { String(it.readBytes()) } }
+    @Test fun klausEntersDirectly() {
+        assertTrue("SecurityException" in stranger("com.xaytag.budget.HEARD")); val before = free; launch()
+        fun b(s: String) = android.os.Bundle().apply { putString("result", s) }
+        val r = door("com.xaytag.budget.HEARD", b("""{"pieces":[[{"text":"Gasté 30 mil en el almuerzo","score":-0.2}]]}""")); assertEquals(before - 30000, free); assertEquals("PYG 30.000 Lunch", r.getString("title")); showKlaus(r); obj("Lunch"); obj("30.000"); shot("85-klaus"); device.pressBack(); undoKlaus(r); assertEquals(before, free)
+        val m = door("com.xaytag.budget.HEARD", b("""{"pieces":[[{"text":"20.000 nafta","score":-0.1}],[{"text":"9.000 Schnurps","score":-0.5}]]}""")); assertEquals("2 expenses, PYG 29.000", m.getString("title")); assertTrue(m.getString("text")!!, m.getString("text")!!.endsWith("Please check: Schnurps")); showKlaus(m); obj("Schnurps"); undoKlaus(m); assertEquals(before, free)
+        // Ohne Betrag trägt er nichts ein
+        assertNull(door("com.xaytag.budget.HEARD", b("""{"pieces":[[{"text":"Brot","score":-0.1}]]}""")).getString("id")); assertEquals(before, free)
+    }
+
+
     /** NFD Voice selbst wird in seinem eigenen Repo getestet, hier kommt seine Antwort an. */
     @Test fun spoken() {
         val before = free; launch(); shot("80-start"); tap("Speak"); obj("NFD Voice is missing"); shot("81-voice-fehlt"); tap("Not now"); tap("Add expense"); obj("Speak"); shot("82-neu")
