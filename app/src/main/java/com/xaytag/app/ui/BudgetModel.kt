@@ -120,7 +120,7 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     fun key(s: Screen.Edit, k: String) {
         val n = s.at ?: return
         s.typed = when (k) { "erase" -> s.typed.erase(); "clear" -> Input(); "000" -> if (s.typed.done || !s.typed.text.lastOrNull().let { it != null && it.isDigit() } || s.typed.text.takeLastWhile { it.isDigit() || it == '.' } == "0") s.typed else s.typed.type("000"); "." -> if (store.money.places == 0) s.typed else s.typed.type(k); else -> s.typed.type(k) }
-        part(s, n) { it.copy(amount = store.money.input(s.typed.text) ?: 0) }
+        part(s, n) { it.copy(amount = store.money.input(s.typed.text) ?: 0, detail = "") }
     }
     fun name(s: Screen.Edit, n: Int, text: String) {
         val guess = if (n in s.chosen || s.draft.kind != Kind.EXPENSE || text.isBlank()) null else store.data.guess(text).category
@@ -187,13 +187,14 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     }
     fun take(r: com.xaytag.app.data.Scanned) {
         val x = r.receipt; val d = store.data
-        val parts = x.items.map { i -> d.guess(i.raw).let { g -> Part(g.name, i.amount, g.category, raw = i.raw) } }.ifEmpty { listOf(Part(if (x.shop == "Receipt") "" else x.shop, x.total ?: 0, d.guess(x.shop).category)) }
+        val usual = d.usual(x.shop)
+        val parts = x.items.map { i -> d.guess(i.raw).let { g -> Part(g.name, i.amount, g.category ?: usual, raw = i.raw, detail = i.detail(store.money.comma, store.money::show)) } }.ifEmpty { listOf(Part(if (x.shop == "Receipt") "" else x.shop, x.total ?: 0, d.guess(x.shop).category ?: usual)) }
         val e = blank(Kind.EXPENSE).copy(title = if (x.shop == "Receipt") "" else x.shop, day = x.day?.takeIf { it <= today && it > today.minusYears(2) } ?: today, parts = parts)
         // Schon einmal gelesen?
         val twin = d.live.firstOrNull { it.kind == Kind.EXPENSE && it.photo != null && it.day == e.day && it.total == e.total && it.title == e.title }
         // Kam er von einem offenen, leeren Eintrag, ersetzt er den
         screens.removeAll { it is Screen.Edit && it.new && it.draft.total == 0L }
-        go(Screen.Edit(e, true, e, if (parts.size > 1) null else 0, x, r.jpeg).also { s -> if (s.at == 0) s.typed = Input(store.money.plain(parts[0].amount), done = true) })
+        go(Screen.Edit(e, true, e, if (parts.size > 1) null else 0, x, r.jpeg).also { s -> s.doubts += parts.filterIndexed { n, _ -> x.items.getOrNull(n)?.unsure == true }; if (s.at == 0) s.typed = Input(store.money.plain(parts[0].amount), done = true) })
         message = when {
             twin != null -> Message("You may have saved this receipt already")
             x.items.isEmpty() -> Message(if (x.total != null) "Only the total could be read" else "Nothing could be read. Enter it yourself, the photo is kept.")

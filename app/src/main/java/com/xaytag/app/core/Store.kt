@@ -28,7 +28,7 @@ fun Data.map() = linkedMapOf<String, Any?>(
     "learned" to learned, "names" to names,
     "entries" to entries.map { e ->
         linkedMapOf<String, Any?>("id" to e.id, "kind" to e.kind.name, "day" to "${e.day}", "title" to e.title, "account" to e.account, "to" to e.to, "payer" to e.payer, "note" to e.note, "photo" to e.photo, "fixed" to e.fixed, "salary" to e.salary, "made" to e.made, "deleted" to e.deleted, "foreign" to e.foreign).filterValues { it != null && it != "" && it != false } +
-            ("parts" to e.parts.map { p -> linkedMapOf<String, Any?>("name" to p.name, "amount" to p.amount, "category" to p.category, "split" to p.split?.map(), "raw" to p.raw).filterValues { it != null && it != "" } })
+            ("parts" to e.parts.map { p -> linkedMapOf<String, Any?>("name" to p.name, "amount" to p.amount, "category" to p.category, "split" to p.split?.map(), "raw" to p.raw, "detail" to p.detail).filterValues { it != null && it != "" } })
     },
 )
 
@@ -59,7 +59,7 @@ fun readData(any: Any?): Data {
             s.flag("bySalary", d.bySalary), s.flag("carry", d.carry), s.flag("shared", d.shared), s.text("listLanguage", d.listLanguage), s.flag("accents", d.accents), s.flag("vibrate", d.vibrate), s.flag("lock", d.lock), s.flag("remind", d.remind), s.text("lastAccount", d.lastAccount), s.map("rates"),
         ),
         g.list("entries").mapNotNull { e ->
-            val parts = e.list("parts").mapNotNull { p -> p.num("amount")?.let { Part(p.text("name"), it, p.or("category"), p.split("split"), p.text("raw")) } }
+            val parts = e.list("parts").mapNotNull { p -> p.num("amount")?.let { Part(p.text("name"), it, p.or("category"), p.split("split"), p.text("raw"), p.text("detail")) } }
             val kind = Kind.entries.firstOrNull { it.name == e.text("kind") }
             if (e.or("id") == null || e.day("day") == null || kind == null || parts.isEmpty()) null
             else Entry(e.text("id"), kind, e.day("day")!!, e.text("title"), parts, e.text("account").ifEmpty { accounts[0].id }, e.or("to"), e.text("payer").ifEmpty { ME }, e.text("note", max = 5000), e.or("photo")?.takeIf { Regex("[\\w-]+\\.jpg").matches(it) }, e.or("fixed"), e.flag("salary", false), e.num("made") ?: 0, e.num("deleted"), e.text("foreign"))

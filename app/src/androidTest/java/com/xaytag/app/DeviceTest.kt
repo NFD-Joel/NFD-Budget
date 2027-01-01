@@ -135,6 +135,8 @@ class DeviceTest {
         val a = read("bon1.jpg"); assertTrue("$a", a.fits); assertEquals(5, a.items.size); assertEquals(144950L, a.total); assertEquals(LocalDate.of(2026, 12, 28), a.day)
         val b = read("bon2.jpg"); assertTrue("$b", b.fits); assertEquals(5, b.items.size)
         val c = read("bon3.jpg"); assertTrue("$c", c.fits); assertEquals("QR", LocalDate.of(2026, 12, 20), c.day); assertEquals("80012345", c.ruc)
+        // Nadeldrucker, Schatten, unruhiger Untergrund, und beim Endpreis steht kein "Total"
+        val d = read("bon4.jpg"); assertTrue("$d", d.fits); assertEquals(142500L, d.total); assertEquals(listOf(18000L, 124500L), d.items.map { it.amount }); assertEquals(41500L, d.items[1].each)
         val p = read("factura.pdf"); assertTrue("$p", p.fits); assertEquals(3, p.items.size)
     }
 
@@ -149,6 +151,13 @@ class DeviceTest {
         val e = store.data.entries.last(); assertEquals(5, e.parts.size); assertEquals("food/drinks", main { store.data.guess("COCA COLA 500ML") }.category); runBlocking { store.flush() }; Thread.sleep(500); assertTrue(store.photo(e.photo!!).length() > 10000)
         assertEquals(before - (if (e.day >= start) 144950 - 36000 else 0), free)
         tap("Entries"); reach("Supermercado LA Familia S.A."); tap("Supermercado LA Familia S.A."); obj("5 items"); tap("Photo"); obj("Close photo"); shot("32-photo"); tap("Close photo"); obj("5 items")
+    }
+
+    @Test fun slipToEntry() {
+        launch(); val u = asset("bon4.jpg"); val m = model(); main { m.scan(u) }
+        repeat(150) { if (find("142.500 matches the total") == null) Thread.sleep(200) }
+        obj("142.500 matches the total"); shot("33-slip"); tap("Save"); obj("Settings"); runBlocking { store.flush() }
+        val e = store.data.entries.last(); assertEquals(2, e.parts.size); assertEquals("3 × 41.500", e.parts[1].detail)
     }
 
     @Test fun flat() {
