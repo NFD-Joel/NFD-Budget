@@ -184,7 +184,7 @@ class ReceiptReader(private val places: Int) {
         val items = amounts.mapIndexed { i, a ->
             val l = group.map { it.items[i] }
             val counts = l.mapNotNull { it.count }; val prices = l.mapNotNull { it.each }.flatMap { listOf(it, round(it)) }
-            val exact = counts.distinct().flatMap { c -> prices.distinct().map { c to it } }.filter { (c, p) -> near(c, p, a) }.maxByOrNull { (c, p) -> counts.count { it == c } * 2 + prices.count { it == p } }
+            val exact = counts.distinct().flatMap { c -> prices.distinct().map { c to it } }.filter { (c, p) -> near(c, p, a) }.maxByOrNull { (c, p) -> counts.count { it == c } * 2 + prices.count { it == p } + (if (round(p) == p) 2 else 0) }
             // Die Menge fehlt oder wurde falsch gelesen, der Einzelpreis passt aber genau so oft hinein
             val made = exact ?: prices.filter { it in 1 until a && a % it == 0L && a / it in 2..9 && !a.toString().endsWith(it.toString()) }.let { most(it) }?.let { BigDecimal(a / it) to it }
             val weight = made != null && l.any { it.weight } && (made.first.stripTrailingZeros().scale() > 0 || l.any { it.weight && it.count == made.first })

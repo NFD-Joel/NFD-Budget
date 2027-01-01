@@ -10,7 +10,7 @@ class Gray(val w: Int, val h: Int, val px: ByteArray) {
 
 /** Bereitet ein Foto fürs Lesen vor: Zettel suchen, Schatten weg, gerade drehen. Ohne Android, damit sich das prüfen lässt. */
 object Scan {
-    fun prepare(g: Gray, other: Boolean = false): Gray = straighten(flatten(crop(g, other)))
+    fun prepare(g: Gray): Gray = straighten(flatten(crops(g).first()))
 
     fun shrink(g: Gray, max: Int): Gray {
         val f = maxOf(g.w, g.h).toFloat() / max
@@ -25,9 +25,9 @@ object Scan {
      * Schneidet den Zettel aus. Papier ist hell und glatt, ein Teppich oder Holz ist gemustert. Was daneben liegt, wird 0 und zählt danach nicht mehr.
      * Findet sich nichts Klares, bleibt das ganze Bild.
      */
-    fun crop(g: Gray, other: Boolean = false): Gray {
+    fun crops(g: Gray): List<Gray> {
         // Kästchen: wie hell, und wie unruhig
-        val c = maxOf(2, maxOf(g.w, g.h) / 130); val w = g.w / c; val h = g.h / c; val n = w * h; if (w < 8 || h < 8) return g
+        val c = maxOf(2, maxOf(g.w, g.h) / 130); val w = g.w / c; val h = g.h / c; val n = w * h; if (w < 8 || h < 8) return listOf(g)
         val mean = IntArray(n); val rough = FloatArray(n)
         for (y in 0 until h) for (x in 0 until w) {
             // Erst kleine Felder mitteln, dann vergleichen, sonst zählt Bildrauschen als Muster
@@ -37,43 +37,67 @@ object Scan {
             }
             val m = s / 16; mean[y * w + x] = m.toInt(); rough[y * w + x] = (kotlin.math.sqrt(maxOf(0.0, q / 16 - m * m)) / maxOf(m, 20.0)).toFloat()
         }
-        val hist = IntArray(256); mean.forEach { hist[it]++ }; val limit = otsu(hist, n)
-        // Sind die glatten Stellen zweierlei hell, ist das Dunkle ein glatter Tisch. Sonst ist es nur Schatten auf dem Papier.
-        val even = (0 until n).filter { rough[it] < 0.055f }.map { mean[it] }; val fine = IntArray(256); even.forEach { fine[it]++ }; val cut = otsu(fine, maxOf(1, even.size))
-        val up = even.filter { it > cut }; val down = even.filter { it <= cut }
-        // Welches von beidem, lässt sich an der Helligkeit allein nur vermuten, daher gibt es auch die andere Lesart (other)
-        val two = up.isNotEmpty() && down.size > even.size / 20 && up.average() > 1.45 * down.average()
-        val smooth = if (two != other) cut.toDouble() else 0.55 * (even.sorted().getOrNull(even.size / 2) ?: 0)
-        for (calm in listOf(0.055f, 1f)) {
-            var on = BooleanArray(n) { mean[it] > (if (calm < 1f) smooth else limit.toDouble()) && rough[it] < calm }
+        // Ein glatter Tisch, der Zettel im Schatten und der Zettel im Licht sind verschieden hell. Welche Stufe die Grenze ist, zeigt der Bildrand:
+        // Der Tisch läuft bis dorthin, der Zettel kaum. Die anderen Lesarten kommen danach dran, falls die Rechnung nicht aufgeht.
+        val fine = IntArray(256); for (i in 0 until n) if (rough[i] < 0.055f) fine[mean[i]]++
+        val (low, high) = steps(fine)
+        class Found(val area: Int, val alone: Boolean, val make: () -> Gray)
+        val found = ArrayList<Found>()
+        for (limit in listOf(0, low, high)) {
+            val o = BooleanArray(n) { mean[it] > limit && rough[it] < 0.055f }
             // Dünne Brücken zwischen Zettel und Untergrund trennen
-            if (calm < 1f) { val o = on; on = BooleanArray(n) { i -> val x = i % w; val y = i / w; o[i] && listOf(x > 0 && o[i - 1], x < w - 1 && o[i + 1], y > 0 && o[i - w], y < h - 1 && o[i + w]).count { it } >= 3 } }
-            val hull = hull(largest(on, w, h), w) ?: continue
+            val on = BooleanArray(n) { i -> val x = i % w; val y = i / w; o[i] && listOf(x > 0 && o[i - 1], x < w - 1 && o[i + 1], y > 0 && o[i - w], y < h - 1 && o[i + w]).count { it } >= 3 }
+            val part = joined(on, w, h); val hull = hull(part, w) ?: continue
+            val edge = part.count { it % w == 0 || it % w == w - 1 || it < w || it >= n - w } / (2f * (w + h))
+            // Eine hellere Stelle auf dem Zettel ist noch kein Zettel, ringsum muss es deutlich dunkler sein
+            val inside = BooleanArray(n); part.forEach { inside[it] = true }; val rest = (0 until n).filter { !inside[it] && rough[it] < 0.055f }.map { mean[it] }
+            val clear = limit == 0 || rest.isEmpty() || part.sumOf { mean[it].toDouble() } / part.size > 1.35 * rest.average()
             val left = IntArray(h) { w }; val right = IntArray(h) { -1 }
             for (i in hull.indices) { val (x0, y0) = hull[i]; val (x1, y1) = hull[(i + 1) % hull.size]; for (y in minOf(y0, y1)..maxOf(y0, y1)) { val x = if (y1 == y0) x0 else x0 + (x1 - x0) * (y - y0) / (y1 - y0); left[y] = minOf(left[y], x, if (y1 == y0) x1 else x); right[y] = maxOf(right[y], x, if (y1 == y0) x1 else x) } }
             val area = (0 until h).sumOf { maxOf(0, right[it] - left[it] + 1) }
-            if (area > n * 0.93) return g
-            if (area < n * 0.08) continue
-            val rows = (0 until h).filter { right[it] >= left[it] }; val x0 = left.min() * c; val x1 = minOf(g.w, (right.max() + 1) * c); val y0 = rows.first() * c; val y1 = minOf(g.h, (rows.last() + 1) * c)
-            val ow = x1 - x0; val oh = y1 - y0; val out = ByteArray(ow * oh)
-            for (y in 0 until oh) {
-                val p = ((y + y0).toFloat() / c - 0.5f).coerceIn(rows.first().toFloat(), rows.last().toFloat()); val a = p.toInt(); val b = minOf(rows.last(), a + 1); val t = p - a
-                val from = ((left[a] * (1 - t) + left[b] * t + 0.3f) * c).toInt().coerceAtLeast(x0); val to = ((right[a] * (1 - t) + right[b] * t + 0.7f) * c).toInt().coerceAtMost(x1)
-                for (x in from until to) out[y * ow + x - x0] = maxOf(1, g.at(x, y + y0)).toByte()
-            }
-            return Gray(ow, oh, out)
+            if (area < n * 0.06 || found.any { kotlin.math.abs(it.area - area) < area * 0.04 }) continue
+            found += Found(area, edge < 0.12f && clear && area > n * 0.12) { if (area > n * 0.93) g else cut(g, c, left, right) }
         }
-        return g
+        val best = found.firstOrNull { it.alone } ?: found.firstOrNull() ?: return listOf(g)
+        return (listOf(best) + (found - best)).map { it.make() }
     }
 
-    private fun largest(on: BooleanArray, w: Int, h: Int): List<Int> {
-        val seen = BooleanArray(on.size); var best = emptyList<Int>()
+    private fun cut(g: Gray, c: Int, left: IntArray, right: IntArray): Gray {
+        val rows = left.indices.filter { right[it] >= left[it] }; val x0 = left.min() * c; val x1 = minOf(g.w, (right.max() + 1) * c); val y0 = rows.first() * c; val y1 = minOf(g.h, (rows.last() + 1) * c)
+        val ow = x1 - x0; val oh = y1 - y0; val out = ByteArray(ow * oh)
+        for (y in 0 until oh) {
+            val p = ((y + y0).toFloat() / c - 0.5f).coerceIn(rows.first().toFloat(), rows.last().toFloat()); val a = p.toInt(); val b = minOf(rows.last(), a + 1); val t = p - a
+            val from = ((left[a] * (1 - t) + left[b] * t + 0.3f) * c).toInt().coerceAtLeast(x0); val to = ((right[a] * (1 - t) + right[b] * t + 0.7f) * c).toInt().coerceAtMost(x1)
+            for (x in from until to) out[y * ow + x - x0] = maxOf(1, g.at(x, y + y0)).toByte()
+        }
+        return Gray(ow, oh, out)
+    }
+
+    /** Die zwei Helligkeiten, die das Bild am besten in drei Stufen teilen. */
+    private fun steps(hist: IntArray): Pair<Int, Int> {
+        val k = LongArray(257); val s = LongArray(257); for (i in 0..255) { k[i + 1] = k[i] + hist[i]; s[i + 1] = s[i] + hist[i].toLong() * i }
+        fun part(a: Int, b: Int): Double { val m = k[b] - k[a]; val v = (s[b] - s[a]).toDouble(); return if (m == 0L) 0.0 else v * v / m }
+        var best = -1.0; var r = 0 to 0
+        for (a in 1..254) { val one = part(0, a); for (b in a + 1..255) { val v = one + part(a, b) + part(b, 256); if (v > best) { best = v; r = a - 1 to b - 1 } } }
+        return r
+    }
+
+    /** Zusammenhängende Kästchen, jedes Stück für sich. */
+    private fun parts(on: BooleanArray, w: Int, h: Int): List<List<Int>> {
+        val seen = BooleanArray(on.size); val out = ArrayList<List<Int>>()
         for (i in on.indices) if (on[i] && !seen[i]) {
             val l = ArrayList<Int>(); l += i; seen[i] = true; var k = 0
             while (k < l.size) { val p = l[k++]; val x = p % w; val y = p / w; for ((a, b) in listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1)) if (a in 0 until w && b in 0 until h) { val q = b * w + a; if (on[q] && !seen[q]) { seen[q] = true; l += q } } }
-            if (l.size > best.size) best = l
+            out += l
         }
-        return best
+        return out
+    }
+    /** Das größte Stück. Eine Schattenkante teilt den Zettel, darum zählen große Stücke mit schmalem Spalt dazwischen als eins. */
+    private fun joined(on: BooleanArray, w: Int, h: Int): List<Int> {
+        val big = parts(on, w, h).filter { it.size > on.size * 0.03 }; if (big.size < 2) return big.firstOrNull() ?: emptyList()
+        val wide = BooleanArray(on.size); big.forEach { l -> l.forEach { p -> val x = p % w; val y = p / w; for (b in maxOf(0, y - 2)..minOf(h - 1, y + 2)) for (a in maxOf(0, x - 2)..minOf(w - 1, x + 2)) wide[b * w + a] = true } }
+        val keep = BooleanArray(on.size); big.forEach { l -> l.forEach { keep[it] = true } }
+        return parts(wide, w, h).map { l -> l.filter { keep[it] } }.maxBy { it.size }
     }
     /** Umriss ohne Einbuchtungen. Schrift und Falten im Zettel reißen so keine Löcher. */
     private fun hull(cells: List<Int>, w: Int): List<Pair<Int, Int>>? {
@@ -83,12 +107,6 @@ object Scan {
         return (half(p) + half(p.reversed())).takeIf { it.size >= 3 }
     }
 
-    private fun otsu(hist: IntArray, n: Int): Int {
-        var sum = 0.0; for (i in 0..255) sum += i.toDouble() * hist[i]
-        var b = 0.0; var wb = 0; var best = 0.0; var at = 127
-        for (i in 0..255) { wb += hist[i]; if (wb == 0) continue; val wf = n - wb; if (wf == 0) break; b += i.toDouble() * hist[i]; val d = b / wb - (sum - b) / wf; val v = wb.toDouble() * wf * d * d; if (v > best) { best = v; at = i } }
-        return at
-    }
 
     /** Teilt durch die Helligkeit der Umgebung, dann verschwinden Schatten und vergilbtes Papier. Was 0 ist, liegt neben dem Zettel und wird weiß. */
     fun flatten(g: Gray): Gray {
@@ -147,12 +165,10 @@ object Scan {
     /** Verschiedene Fassungen desselben Zettels, die beste zuerst. Gelesen wird nur so lange, bis die Rechnung aufgeht. */
     fun views(g: Gray): Sequence<Gray> = sequence {
         // Zeilenhöhe im Ergebnis und wie stark verwischt, im Verhältnis zur Zeile
-        for ((other, kinds) in listOf(false to listOf(30f to 0.05f, 44f to 0.03f, 26f to 0.035f), true to listOf(30f to 0.05f, 44f to 0.03f, 26f to 0.035f), false to listOf(36f to 0.06f, 52f to 0.055f))) {
-            val p = prepare(g, other); val line = lineHeight(p) ?: 40
-            for ((tall, soft) in kinds) {
-                val b = blur(p, soft * line); val f = tall / line
-                yield(if (f < 0.84f) shrink(b, (maxOf(b.w, b.h) * f).toInt()) else if (f > 1.3f) grow(b, minOf(f, 2.5f)) else b)
-            }
+        val all = crops(g).map { straighten(flatten(it)) }.map { it to (lineHeight(it) ?: 40) }; val kinds = listOf(30f to 0.05f, 44f to 0.03f, 26f to 0.035f, 36f to 0.06f, 52f to 0.055f)
+        for ((v, tall, soft) in kinds.take(3).map { Triple(all[0], it.first, it.second) } + all.drop(1).flatMap { v -> kinds.take(2).map { Triple(v, it.first, it.second) } } + kinds.drop(3).map { Triple(all[0], it.first, it.second) }) {
+            val (p, line) = v; val b = blur(p, soft * line); val f = tall / line
+            yield(if (f < 0.84f) shrink(b, (maxOf(b.w, b.h) * f).toInt()) else if (f > 1.3f) grow(b, minOf(f, 2.5f)) else b)
         }
     }
     private fun grow(g: Gray, f: Float): Gray {

@@ -175,7 +175,10 @@ class CoreTest {
         val w = 600; val h = 900; val px = ByteArray(w * h)
         for (y in 0 until h) for (x in 0 until w) { val a = Math.toRadians(4.0); val u = (x - 300) * Math.cos(a) + (y - 450) * Math.sin(a); val v = -(x - 300) * Math.sin(a) + (y - 450) * Math.cos(a)
             val paper = u in -180.0..180.0 && v in -330.0..330.0; val ink = paper && u in -150.0..150.0 && Math.floorMod(v.toInt(), 30) < 10; val light = 0.55 + 0.45 * x / w; px[y * w + x] = ((if (!paper) 50 else if (ink) 90 else 235) * light).toInt().toByte() }
-        val g = Scan.crop(Gray(w, h, px)); assertTrue("${g.w}x${g.h}", g.w in 340..460 && g.h in 600..740); val f = Scan.flatten(g); assertEquals(4f, Scan.angle(f), 0.6f); assertEquals(0f, Scan.angle(Scan.straighten(f)), 0.5f)
+        val g = Scan.crops(Gray(w, h, px)).first(); assertTrue("${g.w}x${g.h}", g.w in 340..460 && g.h in 600..740); val f = Scan.flatten(g); assertEquals(4f, Scan.angle(f), 0.6f); assertEquals(0f, Scan.angle(Scan.straighten(f)), 0.5f)
+        // Ein Schatten quer über den Zettel halbiert ihn nicht
+        val half = ByteArray(w * h) { ((px[it].toInt() and 255) * (if (it % w > w / 2) 0.65 else 1.0)).toInt().toByte() }
+        val k = Scan.crops(Gray(w, h, half)).first(); assertTrue("${k.w}x${k.h}", k.w in 340..460 && k.h in 600..740)
     }
 
     private val pyg = SpokenReader(Data(), 0)

@@ -66,7 +66,7 @@ class DeviceTest {
             cats, listOf(Account("cash", "Cash", 9000000), Account("bank", "Bank")), people,
             listOf(
                 Fixed("rent", "Miete", 2000000, today.plusDays(4), category = "home/rent", account = "bank", split = everyone), Fixed("ande", "Strom", null, today, category = "home/power", account = "bank", split = everyone, last = 310000), Fixed("trash", "Müll", 50000, today.plusDays(9), category = "home/trash", account = "bank", split = everyone),
-                Fixed("net", "Internet inkl. Geräte", 250000, today.minusDays(1), category = "home/internet", account = "bank", split = net, reserve = "res"), Fixed("tools", "Welding machine", 150000, today.plusDays(12), category = "work/tools", account = "bank", left = 6, count = 10),
+                Fixed("net", "Internet inkl. Geräte", 250000, if (today.dayOfMonth == 1) today else today.minusDays(1), category = "home/internet", account = "bank", split = net, reserve = "res"), Fixed("tools", "Welding machine", 150000, today.plusDays(12), category = "work/tools", account = "bank", left = 6, count = 10),
             ),
             listOf(Goal("srv", "New server", 4000000, 500000, listOf(Deposit("a", today.minusDays(40), 1000000), Deposit("m/$start", start, 500000))), Goal("res", "Internet reserve")),
             listOf(start),
@@ -91,7 +91,7 @@ class DeviceTest {
     /** Die Leiste unten, denn „Shared“ steht auch woanders. */
     private fun tab(name: String) { obj("Reports"); device.findObjects(By.text(name).pkg(context.packageName)).maxBy { it.visibleBounds.top }.click(); device.waitForIdle(1500) }
     private fun gone(t: String) { repeat(40) { if (find(t) == null) return; Thread.sleep(200) }; throw AssertionError("'$t' noch da") }
-    private fun reach(t: String) { repeat(14) { if (find(t) != null) return; device.findObjects(By.scrollable(true).pkg(context.packageName)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.5f); device.waitForIdle() }; obj(t) }
+    private fun reach(t: String) { repeat(14) { if (find(t) != null) return; device.findObjects(By.scrollable(true).pkg(context.packageName)).maxByOrNull { it.visibleBounds.height() }?.let { it.setGestureMargins(20, 20, 20, it.visibleBounds.height() / 4); it.scroll(Direction.DOWN, 0.5f) }; device.waitForIdle() }; obj(t) }
     private fun fields() = device.findObjects(By.clazz("android.widget.EditText").pkg(context.packageName))
     private fun type(text: String) { device.waitForIdle(); obj("Cancel"); fields()[0].text = text; device.waitForIdle() }
     private fun asset(name: String): Uri { val f = File(context.cacheDir, "share/$name").apply { parentFile!!.mkdirs() }; inst.context.assets.open(name).use { i -> f.outputStream().use { i.copyTo(it) } }; return FileProvider.getUriForFile(context, "${context.packageName}.files", f) }
