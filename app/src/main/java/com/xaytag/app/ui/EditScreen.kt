@@ -87,6 +87,7 @@ private fun PartView(model: BudgetModel, s: Screen.Edit, n: Int, photo: () -> Un
                 TextButton({ foreign = true }) { Text(d.settings.currency, Modifier.semantics { contentDescription = "Other currency" }) }
             }
             if (!s.typed.done && s.typed.text.any { it in "+−×" }) Small("= ${m.show(p.amount)}", Modifier.align(Alignment.End).padding(end = 12.dp))
+            if (p.detail.isNotEmpty()) Small(p.detail, Modifier.align(Alignment.End).padding(end = 12.dp))
             if (e.foreign.isNotEmpty()) Small(e.foreign, Modifier.align(Alignment.End).padding(end = 12.dp))
             Card { TextField(if (e.kind == Kind.EXPENSE) p.name else e.title, { t -> if (e.kind == Kind.EXPENSE) model.name(s, n, t.take(100)) else model.set(s) { it.copy(title = t.take(100)) } }, Modifier.fillMaxWidth(), placeholder = { Text(if (e.kind == Kind.EXPENSE) "What was it?" else "Note") }, singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }), colors = plainField(), textStyle = MaterialTheme.typography.titleMedium) }
             if (e.kind == Kind.EXPENSE) {
@@ -144,7 +145,7 @@ private fun PartsView(model: BudgetModel, s: Screen.Edit, photo: () -> Unit) {
                 Card(Modifier.clickable { model.openPart(s, n) }) {
                     Column(Modifier.padding(16.dp, 11.dp)) {
                         Row {
-                            Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { "Item ${n + 1}" }, style = MaterialTheme.typography.titleMedium); Small(if (p.split != null) d.who(p.split, p.amount, model::money) else if (s.spoken) "“${p.raw}”".takeIf { p.raw.isNotEmpty() }.orEmpty() else p.raw.ifEmpty { "Only you" }) }
+                            Column(Modifier.weight(1f)) { Text(p.name.ifEmpty { "Item ${n + 1}" }, style = MaterialTheme.typography.titleMedium); Small(if (p.split != null) d.who(p.split, p.amount, model::money) else if (s.spoken) "“${p.raw}”".takeIf { p.raw.isNotEmpty() }.orEmpty() else listOf(p.detail, p.raw).filter { it.isNotEmpty() }.joinToString("  ·  ").ifEmpty { "Only you" }) }
                             Text(model.money(p.amount), style = MaterialTheme.typography.titleMedium.merge(DIGITS))
                         }
                         if (p in s.doubts) Small(if (p.amount == 0L) "The amount is missing" else if (p.name.isEmpty()) "What was it?" else "Not sure, please check", Modifier.padding(top = 3.dp), colors.error)

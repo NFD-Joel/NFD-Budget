@@ -33,11 +33,19 @@ object Reader {
         val pages = if (type == "application/pdf" || uri.path.orEmpty().endsWith(".pdf", true)) pdf(context, uri) else listOf(picture(context, uri))
         val g = pages.map(::gray)
         val qr = g.firstNotNullOfOrNull(::code)?.let(::readQr)
-        val text = recognize(context, g)
-        Log.i("NFD", "Bon gelesen, ${text.length} Zeichen, QR ${qr != null}")
+        val start = System.currentTimeMillis(); val reader = ReceiptReader(places); val texts = ArrayList<String>(); val reads = ArrayList<Receipt>()
+        var receipt = reader.settle(emptyList())
+        // Mehrmals lesen, jedes Mal anders aufbereitet. Geht die Rechnung auf, reichen ein paar Durchgänge für die Namen.
+        recognize(context, g) { text ->
+            texts += text; reads += reader.parse(text, qr); receipt = reader.settle(reads, qr != null)
+            val time = System.currentTimeMillis() - start
+            !(receipt.fits && (texts.size >= 3 || time > 2500) || time > 25_000)
+        }
+        val text = texts.joinToString("\n\n")
+        Log.i("NFD", "Bon gelesen, ${texts.size} Durchgänge, ${System.currentTimeMillis() - start} ms, QR ${qr != null}, passt ${receipt.fits}")
         val out = ByteArrayOutputStream()
         fit(pages[0], 1600).compress(Bitmap.CompressFormat.JPEG, 78, out)
-        Scanned(ReceiptReader(places).read(text, qr), out.toByteArray(), text)
+        Scanned(receipt, out.toByteArray(), text)
     }
 
     private fun picture(context: Context, uri: Uri): Bitmap = try {
@@ -91,16 +99,20 @@ object Reader {
         return dir.parentFile!!
     }
 
-    private fun recognize(context: Context, pages: List<Gray>): String {
+    /** Gibt jeden Durchgang an [more]. Gelesen wird, solange das true sagt. */
+    private fun recognize(context: Context, pages: List<Gray>, more: (String) -> Boolean) {
         val t = TessBaseAPI()
         if (!t.init(language(context).path, "spa")) throw IOException("The text recognition could not start")
         try {
             t.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
-            return pages.joinToString("\n") { p ->
-                val g = Scan.prepare(Scan.shrink(p, 2600))
-                val b = Bitmap.createBitmap(g.w, g.h, Bitmap.Config.ARGB_8888); val row = IntArray(g.w)
-                for (y in 0 until g.h) { for (x in 0 until g.w) { val v = g.at(x, y); row[x] = Color.rgb(v, v, v) }; b.setPixels(row, 0, g.w, 0, y, g.w, 1) }
-                t.setImage(b); t.utF8Text.orEmpty().also { b.recycle() }
+            val views = pages.map { Scan.views(Scan.shrink(it, 2600)).iterator() }
+            while (views.all { it.hasNext() }) {
+                val text = views.joinToString("\n") { v ->
+                    val g = v.next(); val b = Bitmap.createBitmap(g.w, g.h, Bitmap.Config.ARGB_8888); val row = IntArray(g.w)
+                    for (y in 0 until g.h) { for (x in 0 until g.w) { val c = g.at(x, y); row[x] = Color.rgb(c, c, c) }; b.setPixels(row, 0, g.w, 0, y, g.w, 1) }
+                    t.setImage(b); t.utF8Text.orEmpty().also { b.recycle() }
+                }
+                if (!more(text)) return
             }
         } finally { t.recycle() }
     }

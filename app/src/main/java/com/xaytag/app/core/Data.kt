@@ -13,7 +13,7 @@ data class Person(val id: String, val name: String, val active: Boolean = true)
 
 /** Wer zahlt mit. Wer in [amounts] steht, zahlt genau das, die anderen teilen sich den Rest gleich. */
 data class Split(val people: List<String>, val amounts: Map<String, Long> = emptyMap())
-data class Part(val name: String, val amount: Long, val category: String? = null, val split: Split? = null, /** So stand es auf dem Bon. */ val raw: String = "")
+data class Part(val name: String, val amount: Long, val category: String? = null, val split: Split? = null, /** So stand es auf dem Bon. */ val raw: String = "", /** Menge mal Einzelpreis, nur zum Nachlesen. */ val detail: String = "")
 
 enum class Kind { EXPENSE, INCOME, TRANSFER, /** Mitbewohner gleicht aus. Positiv: er zahlt mir, negativ: ich ihm. */ SETTLE }
 data class Entry(

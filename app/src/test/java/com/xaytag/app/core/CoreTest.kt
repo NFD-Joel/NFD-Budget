@@ -124,6 +124,33 @@ class CoreTest {
         assertEquals(d("2026-12-20"), q.day); assertEquals(1, q.items); assertEquals("80012345", q.ruc); assertEquals(250000L, rr.read("PAN 5.000", q).total); assertNull(readQr("https://example.com/?dTotGralOpe=5"))
     }
 
+    private fun full(r: Receipt) = r.items.joinToString("; ") { "${it.raw} ${it.detail(true) { x -> m.show(x) }} ${it.amount}".replace("  ", " ") } + " = ${r.total}"
+    /** Einfache Bestellzettel: Menge vorne, Einzelpreis, Gesamtpreis, und der Endpreis ohne ein Wort davor. */
+    @Test fun quantities() {
+        val t = "Helado Sur\nPedido nro. 12\n-----\nTurno: 00417 S: 001238\nCan Articulo Precio Total\n1 Copa Mixta 18,000 18,000\n3 1 Kilo 41,500 124,500\n-----\n142,500\nDocumento no valido como factura"
+        val r = rr.read(t); assertEquals("Copa Mixta 18000; 1 Kilo 3 × 41.500 124500 = 142500", full(r)); assertTrue(r.fits); assertEquals("Helado Sur", r.shop); assertEquals("food/snacks", Data().usual(r.shop)); assertNull(Data().usual("Receipt"))
+        // Kilopreis, Stückpreis, Reihenfolge andersherum
+        assertEquals("PEPINO 0,535 kg × 100.000 per kg 53500; COCA COLA 2L 2 × 10.150 20300 = 73800", full(rr.read("PEPINO KG\n0,535 KG X 100.000 53.500\n2 COCA COLA 2L 10.150 20.300\nTOTAL 73.800")))
+        assertEquals("PAN 4 × 2.500 10000 = 10000", full(rr.read("PAN 10.000\n4 x 2.500\nTOTAL 10.000"))); assertEquals("0.5 kg × 30.000 per kg", ReadItem("x", 15000, "0.50".toBigDecimal(), 30000, true).detail(false) { m.show(it) })
+        // Ein einzelner Betrag mitten im Bon ist nicht der Endpreis
+        assertEquals(23000L, rr.read("PAN 5.000\n7.000\nQUESO 18.000\n23.000").total)
+    }
+
+    /** Mehrere Durchgänge, jeder mit anderen Fehlern. Die Rechnung entscheidet. */
+    @Test fun settles() {
+        for (x in listOf("31HKilo", "ZiKilo", "1iYKilo", "1filo")) assertEquals("1 Kilo", ReceiptReader(0).read("Helado Sur\n3 $x 41.500 124.500\nTOTAL 124.500").items.single().raw)
+        fun all(vararg t: String) = rr.settle(t.map { rr.parse(it) })
+        val one = all("l Copa Mixta 18,000 18,009\n3 1Kilo 41,500 124,500\n142,500"); assertEquals("Copa Mixta 18000; 1 Kilo 3 × 41.500 124500 = 142500", full(one)); assertTrue(one.fits)
+        val r = all("Helado 5ur\n1 Copa Mixta 13,000 18,000\n31 Kilo 41,500 129,500\n142,500", "Helado Sur\n1 Copa Mlxta 18,000 78,000\n3 1 Kilo 91,500 124,500\n| 142,500", "Helado Sur\n1 Copa Mixta 18,000 18,009\n3 1 Kilo 41,500 124,600")
+        assertEquals("Copa Mixta 18000; 1 Kilo 3 × 41.500 124500 = 142500", full(r)); assertTrue(r.fits); assertEquals("Helado Sur", r.shop); assertTrue(r.items.none { it.unsure })
+        // Geht es nicht auf, wird nichts schöngerechnet, aber gesagt, wo es hakt
+        val bad = all("PAN 5.000\n2 QUESO 9.000 13.000\nTOTAL 30.000", "PAN 5.000\n2 QUESO 9.000 13.000\nTOTAL 30.000"); assertFalse(bad.fits); assertEquals(30000L, bad.total); assertEquals(listOf(false, true), bad.items.map { it.unsure })
+        // Flecken vom Rand
+        assertEquals("CARNE MOLIDA 60000; ARROZ 9000 = 69000", full(all("FW 0002 CARNE MOLIDA 60.000\nse > 7790001112223 ARROZ 9.000\nMB SUBTOTAL 69.000\nA TOTAL 69.000\nLN EFECTIVO 70.000")))
+        assertTrue(rr.settle(emptyList()).items.isEmpty()); val long = List(60) { "PRODUCTO ${'a' + it % 26}bc ${(it + 1) * 1000 / 1000}.500" }.joinToString("\n"); assertEquals(60, all(long, long).items.size)
+        val usual = Data().copy(entries = List(3) { ex("2026-12-2$it", 5, "out/coffee").copy(title = "Lo de Ana") }); assertEquals("out/coffee", usual.usual("LO DE ANA"))
+    }
+
     @Test fun guessing() {
         val x = Data()
         for ((t, c) in listOf("PEPINO KG" to "food/vegetables", "COCA COLA 2L" to "food/snacks", "PAPEL HIG. X12" to "hygiene/paper", "PAP HIGIEN SUAVE" to "hygiene/paper", "Diesel" to "transport/fuel", "Mittagessen" to "out/restaurant", "almuerzo" to "out/restaurant", "LECHE TREBOL" to "food/dairy", "GALLETITAS OREO" to "food/snacks", "PAPAS FRITAS LAYS" to "food/snacks", "PAPA KG" to "food/vegetables",
@@ -149,7 +176,10 @@ class CoreTest {
         val w = 600; val h = 900; val px = ByteArray(w * h)
         for (y in 0 until h) for (x in 0 until w) { val a = Math.toRadians(4.0); val u = (x - 300) * Math.cos(a) + (y - 450) * Math.sin(a); val v = -(x - 300) * Math.sin(a) + (y - 450) * Math.cos(a)
             val paper = u in -180.0..180.0 && v in -330.0..330.0; val ink = paper && u in -150.0..150.0 && Math.floorMod(v.toInt(), 30) < 10; val light = 0.55 + 0.45 * x / w; px[y * w + x] = ((if (!paper) 50 else if (ink) 90 else 235) * light).toInt().toByte() }
-        val g = Scan.crop(Gray(w, h, px)); assertTrue("${g.w}x${g.h}", g.w in 340..460 && g.h in 600..740); val f = Scan.flatten(g); assertEquals(4f, Scan.angle(f), 0.6f); assertEquals(0f, Scan.angle(Scan.straighten(f)), 0.5f)
+        val g = Scan.crops(Gray(w, h, px)).first(); assertTrue("${g.w}x${g.h}", g.w in 340..460 && g.h in 600..740); val f = Scan.flatten(g); assertEquals(4f, Scan.angle(f), 0.6f); assertEquals(0f, Scan.angle(Scan.straighten(f)), 0.5f)
+        // Ein Schatten quer über den Zettel halbiert ihn nicht
+        val half = ByteArray(w * h) { ((px[it].toInt() and 255) * (if (it % w > w / 2) 0.65 else 1.0)).toInt().toByte() }
+        val k = Scan.crops(Gray(w, h, half)).first(); assertTrue("${k.w}x${k.h}", k.w in 340..460 && k.h in 600..740)
     }
 
     private val pyg = SpokenReader(Data(), 0)

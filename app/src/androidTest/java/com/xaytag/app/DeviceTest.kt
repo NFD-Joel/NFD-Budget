@@ -66,7 +66,7 @@ class DeviceTest {
             cats, listOf(Account("cash", "Cash", 9000000), Account("bank", "Bank")), people,
             listOf(
                 Fixed("rent", "Miete", 2000000, today.plusDays(4), category = "home/rent", account = "bank", split = everyone), Fixed("ande", "Strom", null, today, category = "home/power", account = "bank", split = everyone, last = 310000), Fixed("trash", "Müll", 50000, today.plusDays(9), category = "home/trash", account = "bank", split = everyone),
-                Fixed("net", "Internet inkl. Geräte", 250000, today.minusDays(1), category = "home/internet", account = "bank", split = net, reserve = "res"), Fixed("tools", "Welding machine", 150000, today.plusDays(12), category = "work/tools", account = "bank", left = 6, count = 10),
+                Fixed("net", "Internet inkl. Geräte", 250000, if (today.dayOfMonth == 1) today else today.minusDays(1), category = "home/internet", account = "bank", split = net, reserve = "res"), Fixed("tools", "Welding machine", 150000, today.plusDays(12), category = "work/tools", account = "bank", left = 6, count = 10),
             ),
             listOf(Goal("srv", "New server", 4000000, 500000, listOf(Deposit("a", today.minusDays(40), 1000000), Deposit("m/$start", start, 500000))), Goal("res", "Internet reserve")),
             listOf(start),
@@ -91,7 +91,7 @@ class DeviceTest {
     /** Die Leiste unten, denn „Shared“ steht auch woanders. */
     private fun tab(name: String) { obj("Reports"); device.findObjects(By.text(name).pkg(context.packageName)).maxBy { it.visibleBounds.top }.click(); device.waitForIdle(1500) }
     private fun gone(t: String) { repeat(40) { if (find(t) == null) return; Thread.sleep(200) }; throw AssertionError("'$t' noch da") }
-    private fun reach(t: String) { repeat(14) { if (find(t) != null) return; device.findObjects(By.scrollable(true).pkg(context.packageName)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.5f); device.waitForIdle() }; obj(t) }
+    private fun reach(t: String) { repeat(14) { if (find(t) != null) return; device.findObjects(By.scrollable(true).pkg(context.packageName)).maxByOrNull { it.visibleBounds.height() }?.let { it.setGestureMargins(20, 20, 20, it.visibleBounds.height() / 4); it.scroll(Direction.DOWN, 0.5f) }; device.waitForIdle() }; obj(t) }
     private fun fields() = device.findObjects(By.clazz("android.widget.EditText").pkg(context.packageName))
     private fun type(text: String) { device.waitForIdle(); obj("Cancel"); fields()[0].text = text; device.waitForIdle() }
     private fun asset(name: String): Uri { val f = File(context.cacheDir, "share/$name").apply { parentFile!!.mkdirs() }; inst.context.assets.open(name).use { i -> f.outputStream().use { i.copyTo(it) } }; return FileProvider.getUriForFile(context, "${context.packageName}.files", f) }
@@ -135,6 +135,8 @@ class DeviceTest {
         val a = read("bon1.jpg"); assertTrue("$a", a.fits); assertEquals(5, a.items.size); assertEquals(144950L, a.total); assertEquals(LocalDate.of(2026, 12, 28), a.day)
         val b = read("bon2.jpg"); assertTrue("$b", b.fits); assertEquals(5, b.items.size)
         val c = read("bon3.jpg"); assertTrue("$c", c.fits); assertEquals("QR", LocalDate.of(2026, 12, 20), c.day); assertEquals("80012345", c.ruc)
+        // Nadeldrucker, Schatten, unruhiger Untergrund, und beim Endpreis steht kein "Total"
+        val d = read("bon4.jpg"); assertTrue("$d", d.fits); assertEquals(142500L, d.total); assertEquals(listOf(18000L, 124500L), d.items.map { it.amount }); assertEquals(41500L, d.items[1].each); assertEquals("1 Kilo", d.items[1].raw)
         val p = read("factura.pdf"); assertTrue("$p", p.fits); assertEquals(3, p.items.size)
     }
 
@@ -149,6 +151,13 @@ class DeviceTest {
         val e = store.data.entries.last(); assertEquals(5, e.parts.size); assertEquals("food/drinks", main { store.data.guess("COCA COLA 500ML") }.category); runBlocking { store.flush() }; Thread.sleep(500); assertTrue(store.photo(e.photo!!).length() > 10000)
         assertEquals(before - (if (e.day >= start) 144950 - 36000 else 0), free)
         tap("Entries"); reach("Supermercado LA Familia S.A."); tap("Supermercado LA Familia S.A."); obj("5 items"); tap("Photo"); obj("Close photo"); shot("32-photo"); tap("Close photo"); obj("5 items")
+    }
+
+    @Test fun slipToEntry() {
+        launch(); val u = asset("bon4.jpg"); val m = model(); main { m.scan(u) }
+        repeat(150) { if (find("142.500 matches the total") == null) Thread.sleep(200) }
+        obj("142.500 matches the total"); shot("33-slip"); tap("Save"); obj("Settings"); runBlocking { store.flush() }
+        val e = store.data.entries.last(); assertEquals(2, e.parts.size); assertEquals("3 × 41.500", e.parts[1].detail)
     }
 
     @Test fun flat() {
