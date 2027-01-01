@@ -38,6 +38,8 @@ private val UNITS = setOf("kg", "kgs", "un", "uni", "und", "unid", "unidad", "u"
 private val LONG_MEASURES = setOf("kilo", "kilos", "litro", "litros", "docena", "docenas", "porcion", "porciones", "bocha", "bochas", "pote", "potes")
 private val MEASURES = LONG_MEASURES + setOf("kg", "kgs", "lt", "lts")
 private val TIMES = Regex("(\\d{1,3}(?:[.,]\\d{1,3})?)\\s*(\\p{L}{1,4}\\.?)?\\s*[xX*×]\\s*(?:gs\\.?\\s*)?(?=\\d)", RegexOption.IGNORE_CASE)
+/** "1 Kilo", wenn Ziffer und Wort zusammenkleben: "31HKilo", "ZiKilo", "1filo" */
+private val SMEARED = Regex("([\\dZz¿il|]{1,2})\\p{L}{0,2}?[KkYyf]ilo")
 private val LEADING = Regex("^[^\\p{L}\\d]*(\\d{1,3}(?:[.,]\\d{1,3})?)(?:\\s|(?=\\p{L}))")
 private val STOP = Regex("^(sub ?total|total|iva|liquidacion|gravad|exent|efectivo|vuelto|su vuelto|tarjeta|cambio|pago|importe|redondeo|donacion|ruc|timbrado|factura|ticket|caja|cajer|vendedor|fecha|hora|cliente|nombre|pedido|turno|mesa|mozo|moza|orden |comanda|can |razon|tel|telefono|direccion|avda|av |suc|sucursal|condicion|contado|credito|vigencia|valido|inicio|fin |cdc|consulte|gracias|nro|no |n o |cant |cantidad|codigo|cod |descrip|articulo|articulos|items|moneda|documento|original|duplicado|debito|puntos|recibido|entregado|gs |www|http|este |si su |5 |10 |ci )")
 private val DATE = Regex("(?<!\\d)(\\d{1,2})\\s?[/.-]\\s?(\\d{1,2})\\s?[/.-]\\s?(20\\d{2}|\\d{2})(?!\\d)")
@@ -190,7 +192,8 @@ class ReceiptReader(private val places: Int) {
             val weight = made != null && l.any { it.weight } && (made.first.stripTrailingZeros().scale() > 0 || l.any { it.weight && it.count == made.first })
             val lead = made?.first?.takeIf { it.stripTrailingZeros().scale() <= 0 }?.toLong()?.toString()
             // "21 Kilo" heißt zwei mal "1 Kilo"
-            val raw = clean(l.map { x -> if (lead != null && Regex("$lead\\d{1,2} \\p{L}+").matches(x.raw) && norm(x.raw).substringAfter(' ') in MEASURES) x.raw.drop(lead.length) else x.raw })!!
+            fun kilo(x: String) = SMEARED.matchEntire(x)?.let { m -> val d = m.groupValues[1].map { c -> when (c) { 'Z', 'z', '¿' -> '2'; 'i', 'l', '|' -> '1'; else -> c } }.joinToString(""); d.takeLast(1) + " Kilo" } ?: x
+            val raw = clean(l.map { x -> if (lead != null && Regex("$lead\\d{1,2} \\p{L}+").matches(x.raw) && norm(x.raw).substringAfter(' ') in MEASURES) x.raw.drop(lead.length) else kilo(x.raw) })!!
             ReadItem(raw, a, made?.first, made?.second, weight, hit == null && (options[i].count { it.value >= 0.8 } > 1 || l.any { it.count != null && it.each != null } && made == null))
         }
         return Receipt(shop, day, items, hit?.key ?: told, ruc)

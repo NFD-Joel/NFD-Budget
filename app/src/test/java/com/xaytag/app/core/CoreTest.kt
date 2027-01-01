@@ -138,6 +138,7 @@ class CoreTest {
 
     /** Mehrere Durchgänge, jeder mit anderen Fehlern. Die Rechnung entscheidet. */
     @Test fun settles() {
+        for (x in listOf("31HKilo", "ZiKilo", "1iYKilo", "1filo")) assertEquals("1 Kilo", ReceiptReader(0).read("Helado Sur\n3 $x 41.500 124.500\nTOTAL 124.500").items.single().raw)
         fun all(vararg t: String) = rr.settle(t.map { rr.parse(it) })
         val one = all("l Copa Mixta 18,000 18,009\n3 1Kilo 41,500 124,500\n142,500"); assertEquals("Copa Mixta 18000; 1 Kilo 3 × 41.500 124500 = 142500", full(one)); assertTrue(one.fits)
         val r = all("Helado 5ur\n1 Copa Mixta 13,000 18,000\n31 Kilo 41,500 129,500\n142,500", "Helado Sur\n1 Copa Mlxta 18,000 78,000\n3 1 Kilo 91,500 124,500\n| 142,500", "Helado Sur\n1 Copa Mixta 18,000 18,009\n3 1 Kilo 41,500 124,600")

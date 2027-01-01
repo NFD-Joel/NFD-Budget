@@ -136,7 +136,7 @@ class DeviceTest {
         val b = read("bon2.jpg"); assertTrue("$b", b.fits); assertEquals(5, b.items.size)
         val c = read("bon3.jpg"); assertTrue("$c", c.fits); assertEquals("QR", LocalDate.of(2026, 12, 20), c.day); assertEquals("80012345", c.ruc)
         // Nadeldrucker, Schatten, unruhiger Untergrund, und beim Endpreis steht kein "Total"
-        val d = read("bon4.jpg"); assertTrue("$d", d.fits); assertEquals(142500L, d.total); assertEquals(listOf(18000L, 124500L), d.items.map { it.amount }); assertEquals(41500L, d.items[1].each)
+        val d = read("bon4.jpg"); assertTrue("$d", d.fits); assertEquals(142500L, d.total); assertEquals(listOf(18000L, 124500L), d.items.map { it.amount }); assertEquals(41500L, d.items[1].each); assertEquals("1 Kilo", d.items[1].raw)
         val p = read("factura.pdf"); assertTrue("$p", p.fits); assertEquals(3, p.items.size)
     }
 
