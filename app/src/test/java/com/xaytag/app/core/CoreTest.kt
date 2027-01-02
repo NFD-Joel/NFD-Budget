@@ -85,7 +85,10 @@ class CoreTest {
         val t = s.sheet("de", m::show).text("PYG"); println(t)
         for (w in listOf("*WG · Januar 2027 · Ana*", "Miete: 500.000 (2.500.000 ÷ 5)", "Internet inkl. Geräte: 60.000\n", "Putzmittel: −12.000 (bezahlt von Ana, 60.000 ÷ 5)", "Noch offen von vorher: 10.000", "Schon bezahlt (8.1.): −100.000", "*Zu zahlen: 458.000 PYG*")) assertTrue("$w fehlt in\n$t", w in t)
         assertFalse("250.000" in t); assertTrue("A pagar" in s.sheet("es", m::show).text("PYG")); assertEquals(0L, x.month(x.period(d("2027-01-08"), d("2027-01-08")), d("2027-01-08")).income)
-        assertEquals("Toilettenpapier", translate("Toilet paper", "de")); assertEquals("Miete", translate("Miete", "es"))
+        assertEquals("Toilettenpapier", translate("Toilet paper", "de")); assertEquals("Alquiler", translate("Miete", "es")); assertEquals("Lukas' Sofa", translate("Lukas' Sofa", "es"))
+        // Kaution, egal in welcher Sprache und Schreibweise sie eingetragen ist
+        for (x in listOf("Security deposit", "Security Deposit", "security deposit ", "Kaution", "Garantia")) { assertEquals("Kaution", translate(x, "de")); assertEquals("garantia", norm(translate(x, "es"))); assertEquals("security deposit", norm(translate(x, "en"))) }
+        assertEquals("Agua", translate("Agua", "es")); assertEquals("Water", translate("Agua", "en"))
         assertEquals("Alles bezahlt", Data(people = people).statement(people[0], YearMonth.of(2027, 1)).sheet("de", m::show).totalName)
     }
 

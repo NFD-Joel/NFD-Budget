@@ -115,7 +115,7 @@ fun PersonScreen(model: BudgetModel, s: Screen.OfPerson) {
                     }
                 }
             }
-            item { Card { Line(null, "Language of the list", LIST_LANGUAGES.firstOrNull { it.first == d.settings.listLanguage }?.second, onClick = { language = true }) } }
+            item { Card { Line(null, "Language for ${p.name}", LIST_LANGUAGES.firstOrNull { it.first == (p.language ?: d.settings.listLanguage) }?.second, onClick = { language = true }) } }
         }
         Actions {
             Action(R.drawable.share, "Send", colors.primary) { send(context, model, model.shareText(p, s.month), "Send list") }
@@ -124,7 +124,7 @@ fun PersonScreen(model: BudgetModel, s: Screen.OfPerson) {
         }
     }
     if (pay) PayDialog(model, p) { pay = false }
-    if (language) Choice("Language of the list", LIST_LANGUAGES, d.settings.listLanguage, { language = false }) { x -> model.store.set { it.copy(listLanguage = x) } }
+    if (language) Choice("Language for ${p.name}", LIST_LANGUAGES, p.language ?: d.settings.listLanguage, { language = false }) { x -> model.speak(p, x) }
     if (name) NameDialog("Rename", p.name, "Save", onDismiss = { name = false }) { model.rename(p, it) }
     if (out) ConfirmDialog("${p.name} moved out?", "New costs are no longer shared with ${p.name}. What is still open stays visible.", "Moved out", onDismiss = { out = false }) { model.removePerson(p) }
 }

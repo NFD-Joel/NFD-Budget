@@ -25,7 +25,8 @@ class AppActivity : ComponentActivity() {
         setContent { AppTheme { Root(model) } }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); take(intent) }
+    private val visit = Visit(this)
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); visit.end(); take(intent) }
 
     private fun take(i: Intent) {
         // Aus der Liste der letzten Apps kommt derselbe Auftrag noch einmal
@@ -37,7 +38,11 @@ class AppActivity : ComponentActivity() {
             HEARD -> i.getStringExtra("result")?.take(20_000)?.let(model::heard)
             com.xaytag.app.data.Door.SHOW -> i.data?.schemeSpecificPart?.split(',')?.let(model::showEntries)
             MONTH -> model.home()
-            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let(model::scan)
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" && it.authority != "$packageName.files" }?.let { u ->
+                val before = model.screens.toList()
+                model.scan(u)
+                visit.start({ model.message?.let { android.widget.Toast.makeText(this, it.text, android.widget.Toast.LENGTH_LONG).show() } }) { model.screens.any { it is com.xaytag.app.ui.Screen.Edit && it !in before } }
+            }
         }
     }
 

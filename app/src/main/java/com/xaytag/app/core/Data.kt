@@ -9,7 +9,8 @@ const val ME = "me"
 /** Beträge sind ganze Zahlen in der kleinsten Einheit der Währung, bei Guaraní also Guaraníes, bei Dollar Cent. */
 data class Category(val id: String, val name: String, val parent: String? = null, val color: String = "green", val limit: Long? = null)
 data class Account(val id: String, val name: String, val start: Long = 0)
-data class Person(val id: String, val name: String, val active: Boolean = true)
+/** [language]: in welcher Sprache die Liste an diese Person geht, null heißt wie in den Einstellungen. */
+data class Person(val id: String, val name: String, val active: Boolean = true, val language: String? = null)
 
 /** Wer zahlt mit. Wer in [amounts] steht, zahlt genau das, die anderen teilen sich den Rest gleich. */
 data class Split(val people: List<String>, val amounts: Map<String, Long> = emptyMap())

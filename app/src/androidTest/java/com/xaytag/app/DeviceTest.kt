@@ -160,6 +160,24 @@ class DeviceTest {
         val e = store.data.entries.last(); assertEquals(2, e.parts.size); assertEquals("3 × 41.500", e.parts[1].detail)
     }
 
+    /** Aus einer anderen App geteilt: Nach dem Speichern oder einmal Zurück ist wieder die andere App da. */
+    @Test fun backToSender() {
+        fun here(name: String) { repeat(50) { if (device.currentPackageName == name) return; Thread.sleep(200) }; throw AssertionError("$name fehlt, offen ist ${device.currentPackageName}") }
+        val u = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, android.content.ContentValues().apply { put("_display_name", "beleg.jpg"); put("mime_type", "image/jpeg") })!!
+        try {
+            context.contentResolver.openOutputStream(u)!!.use { o -> inst.context.assets.open("bon4.jpg").use { it.copyTo(o) } }
+            launch(); tab("Shared"); tap("List for Lukas")
+            for (save in listOf(true, false)) {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); here("com.android.settings")
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/jpeg").setClass(context, AppActivity::class.java).putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); here(context.packageName)
+                repeat(150) { if (find("142.500 matches the total") == null) Thread.sleep(200) }
+                obj("142.500 matches the total"); if (save) tap("Save") else device.pressBack()
+                here("com.android.settings")
+            }
+            runBlocking { store.flush() }; assertEquals(142500L, store.data.entries.last().total)
+        } finally { context.contentResolver.delete(u, null, null) }
+    }
+
     @Test fun flat() {
         launch(); obj("Strom: how much was it?"); shot("40-ask"); tap("Enter amount"); type("340.000"); obj("340.000 PYG"); tap("Save"); gone("Strom: how much was it?")
         assertEquals(68000L, main { store.data.entries.last().parts[0].mine() }); tab("Shared")
@@ -167,6 +185,10 @@ class DeviceTest {
         obj("Lukas 147.000"); obj("Diego 135.000"); tap("List for Lukas"); shot("41-list"); obj("Internet inkl. Geräte: 70.000"); obj("Strom: 68.000")
         val total = main { store.data.statement(people[0], YearMonth.now()).sum }; reach("Zu zahlen: ${money(total)}")
         tap("Paid"); obj("Lukas paid you"); type("100.000"); tap("Next", "Cash"); device.pressBack(); obj("Lukas 47.000"); val f = free; tap("Undo"); obj("Lukas 147.000"); assertEquals(f, free)
+        // Jeder bekommt seine eigene Sprache
+        tap("List for Lukas"); reach("Language for Lukas"); tap("Language for Lukas", "Spanish"); reach("A pagar: ${money(total)}"); shot("43-spanish"); device.pressBack()
+        tap("List for Diego"); reach("Zu zahlen: 135.000"); device.pressBack(); runBlocking { store.flush() }
+        assertEquals(listOf("es", null), store.data.people.take(2).map { it.language })
         tap("List for Lukas", "Send"); Thread.sleep(2500); shot("42-send"); device.pressBack(); Thread.sleep(500)
         val out = File(shots, "liste.pdf"); main { out.outputStream().use { Pdf.write(context, store.data.statement(people[1], YearMonth.now()).sheet("es", store.money::show), "PYG", it) } }
         assertEquals(30000L, main { store.data.saved(store.data.goals[1]) })
