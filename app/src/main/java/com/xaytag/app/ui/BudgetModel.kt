@@ -301,6 +301,7 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
     // WG
 
     fun addPerson(name: String) = undoable("$name added") { it.copy(people = it.people + Person(id(), name)) }
+    fun speak(p: Person, language: String) = store.change { d -> d.copy(people = d.people.map { if (it.id == p.id) it.copy(language = language) else it }) }
     fun rename(p: Person, name: String) = store.change { d -> d.copy(people = d.people.map { if (it.id == p.id) it.copy(name = name) else it }) }
     /** Wer Buchungen hat, verschwindet nur aus der Auswahl, die Abrechnung bleibt. */
     fun removePerson(p: Person) {
@@ -313,7 +314,7 @@ class BudgetModel(application: Application) : AndroidViewModel(application) {
         val name = store.data.person(person)
         undoable(if (amount > 0) "$name paid ${money(amount)}" else "You paid $name ${money(-amount)}") { it.copy(entries = it.entries + Entry(id(), Kind.SETTLE, today, if (amount > 0) "$name paid" else "Paid to $name", listOf(Part("", amount)), account, payer = person, made = System.currentTimeMillis())) }
     }
-    fun sheet(p: Person, m: YearMonth) = store.data.statement(p, m).sheet(store.settings.listLanguage, ::money)
+    fun sheet(p: Person, m: YearMonth) = store.data.statement(p, m).sheet(p.language ?: store.settings.listLanguage, ::money)
     /** Geteiltes, dessen Betrag für diesen Monat noch fehlt. */
     fun missing(m: YearMonth) = store.data.fixed.filter { it.split != null && it.amount == null && it.left != 0 && YearMonth.from(it.next) <= m }
 

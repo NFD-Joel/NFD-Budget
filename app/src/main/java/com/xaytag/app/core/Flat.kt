@@ -116,8 +116,37 @@ Medicine|Medizin|Medicamentos
 Tools|Werkzeug|Herramientas
 Other items|Sonstiges|Otros
 Discount|Rabatt|Descuento
+Security deposit|Kaution|Garantía
+Deposit|Kaution|Garantía
+Advance payment|Anzahlung|Seña
+Groceries|Einkauf|Compras
+Supermarket|Supermarkt|Supermercado
+Furniture|Möbel|Muebles
+Fridge|Kühlschrank|Heladera
+Washing machine|Waschmaschine|Lavarropas
+Air conditioner|Klimaanlage|Aire acondicionado
+Cleaning lady|Putzhilfe|Limpiadora
+Gardener|Gärtner|Jardinero
+Garden|Garten|Jardín
+Insurance|Versicherung|Seguro
+Firewood|Brennholz|Leña
+Charcoal|Holzkohle|Carbón
+Barbecue|Grillen|Asado
+Pharmacy|Apotheke|Farmacia
+Taxes|Steuern|Impuestos
+Parking|Parken|Estacionamiento
+Cable TV|Kabelfernsehen|TV cable
+Internet|Internet|Internet
 """.trim().lines().map { it.split('|') }.associate { it[0] to (it[1] to it[2]) }
-fun translate(name: String, language: String): String = NAMES[name]?.let { when (language) { "de" -> it.first; "es" -> it.second; else -> null } } ?: name
+/** Derselbe Name in allen drei Sprachen, gefunden über jede davon und egal wie groß geschrieben. */
+private val WORDBOOK: Map<String, Triple<String, String, String>> = HashMap<String, Triple<String, String, String>>().apply {
+    val rows = NAMES.map { (en, x) -> Triple(en, x.first, x.second) }
+    for (part in listOf<(Triple<String, String, String>) -> String>({ it.first }, { it.second }, { it.third })) rows.forEach { r -> putIfAbsent(norm(part(r)), r) }
+}
+fun translate(name: String, language: String): String = WORDBOOK[norm(name)]?.let { r ->
+    val word = when (language) { "de" -> r.second; "es" -> r.third; else -> r.first }
+    if (norm(word) == norm(name)) name else word
+} ?: name
 val LIST_LANGUAGES = listOf("de" to "German", "es" to "Spanish", "en" to "English")
 
 /** Abrechnung in Zeilen aus Text, Rechenweg und Betrag, für Nachricht und PDF. */

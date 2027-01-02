@@ -56,7 +56,7 @@ fun SettingsScreen(model: BudgetModel) {
                 }
             }
             item { SectionTitle("Flat") }
-            item { Card { Toggle(R.drawable.house, "Share costs with flatmates", null, s.shared) { on -> store.set { it.copy(shared = on) } }; if (s.shared) Line(null, "Language of the lists", com.xaytag.app.core.LIST_LANGUAGES.firstOrNull { it.first == s.listLanguage }?.second, onClick = { pick = Pref.LANGUAGE }) } }
+            item { Card { Toggle(R.drawable.house, "Share costs with flatmates", null, s.shared) { on -> store.set { it.copy(shared = on) } }; if (s.shared) Line(null, "Language of the lists for new flatmates", com.xaytag.app.core.LIST_LANGUAGES.firstOrNull { it.first == s.listLanguage }?.second, onClick = { pick = Pref.LANGUAGE }) } }
             item { SectionTitle("Appearance") }
             item {
                 Card {
@@ -104,7 +104,7 @@ fun SettingsScreen(model: BudgetModel) {
     when (pick) {
         Pref.START -> Choice("Start view", model.tabs().map { it.id to it.label }, s.start, done) { v -> store.set { it.copy(start = v) } }
         Pref.POINT -> Choice("Numbers", points, s.comma, done) { v -> store.set { it.copy(comma = v) } }
-        Pref.LANGUAGE -> Choice("Language of the lists", com.xaytag.app.core.LIST_LANGUAGES, s.listLanguage, done) { v -> store.set { it.copy(listLanguage = v) } }
+        Pref.LANGUAGE -> Choice("Language of the lists for new flatmates", com.xaytag.app.core.LIST_LANGUAGES, s.listLanguage, done) { v -> store.set { it.copy(listLanguage = v) } }
         Pref.CURRENCY -> if (d.entries.isNotEmpty()) ConfirmDialog("Change the currency?", "There are already entries. Their amounts are not converted, so this only fits before you start.", "Got it", onDismiss = done) {} else Choice("Currency", listOf("PYG", "USD", "EUR", "BRL", "ARS").let { a -> (a + Currencies.all.keys.sorted()).distinct() }.map { it to "$it, ${Currencies.of(it).name}" }, s.currency, done) { v -> store.set { it.copy(currency = v) } }
         null -> {}
     }
